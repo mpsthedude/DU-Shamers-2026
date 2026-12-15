@@ -20,6 +20,21 @@ export function simulate(
   )
     throw Error("League mismatch");
   const round = data.rounds.length - 1;
+  const ladder = data.type === "consolation";
+  if (
+    ladder &&
+    (expectedLeague !== 290466 ||
+      round > 2 ||
+      data.rounds.some(
+        (g) =>
+          g.length !== 3 ||
+          g
+            .flatMap((x) => x.slice(0, 2))
+            .sort()
+            .join() !== "0,1,2,3,4,5",
+      ))
+  )
+    throw Error("Invalid consolation ladder");
   const teams = data.teams.map((t) => {
     const mean = avg(t.scores),
       recent = avg(t.scores.slice(-4)),
@@ -76,6 +91,33 @@ export function simulate(
       if (x > y) g.wins++;
       return x > y ? a : b;
     });
+    if (ladder) {
+      let pairsNow = games.map((g) => g.ids);
+      // Each winner rises one game, each loser drops one. The ends stay put.
+      for (let step = round; step < 2; step++) {
+        const losers = pairsNow.map(([a, b], j) => (winners[j] === a ? b : a));
+        pairsNow = [
+          [winners[0], winners[1]],
+          [losers[0], winners[2]],
+          [losers[1], losers[2]],
+        ];
+        if (step === round)
+          for (const [a, b] of pairsNow) {
+            teams[a].opp[b]++;
+            teams[b].opp[a]++;
+          }
+        winners = pairsNow.map(([a, b]) => win(a, b));
+      }
+      const [a, b] = pairsNow[0];
+      teams[a].final++;
+      teams[b].final++;
+      teams[winners[0]].title++;
+      if (round < 2) {
+        const pair = Math.min(a, b) * 6 + Math.max(a, b);
+        pairs.set(pair, (pairs.get(pair) || 0) + 1);
+      }
+      continue;
+    }
     if (round === 0) {
       const opp = winners.find((i) => i === 3 || i === 4),
         other = winners.find((i) => i !== opp);
@@ -96,11 +138,17 @@ export function simulate(
     if (count > 0 && count < N) futures[id] = { market, ids, p: count / N };
   }
   teams.forEach((t, i) => {
-    add(100 + i, "Champion", [i], t.title);
-    if (round < 2) add(110 + i, "Reach final", [i], t.final);
+    add(100 + i, ladder ? "7th place" : "Champion", [i], t.title);
+    if (round < 2)
+      add(110 + i, ladder ? "Top game" : "Reach final", [i], t.final);
   });
   for (const [pair, count] of pairs)
-    add(120 + pair, "Final matchup", [Math.floor(pair / 6), pair % 6], count);
+    add(
+      120 + pair,
+      ladder ? "Top pairing" : "Final matchup",
+      [Math.floor(pair / 6), pair % 6],
+      count,
+    );
   return { teams, games, N, round, futures };
 }
 export function joint(games, picks) {

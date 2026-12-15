@@ -3,11 +3,16 @@ const namespace = du ? "du-play-" : "tl-";
 const leagueName = du ? "DU Shamers" : "The League";
 const endpoint = du ? "du-playoff-board" : "playoff-board";
 const appPath = du ? "/du-shamers/playoffs/" : "/the-league/";
-import { prediction, summarize, quoteTicket } from "./predictions.js";
+import {
+  boardForGroup,
+  prediction,
+  summarize,
+  quoteTicket,
+} from "./predictions.js?v=ladder1";
 const link = new URLSearchParams(location.hash.slice(1)).get("league");
 if (link) {
   sessionStorage.setItem(namespace + "guest", link);
-  history.replaceState(null, "", location.pathname);
+  history.replaceState(null, "", location.pathname + location.search);
 }
 const guest = sessionStorage.getItem(namespace + "guest");
 let publisher = false,
@@ -85,7 +90,13 @@ function shared() {
         (r) =>
           "<article><b>" +
           esc(r.name) +
-          "</b><small>Week " +
+          "</b><small>" +
+          (du
+            ? r.ticket?.group === "consolation"
+              ? "Consolation · "
+              : "Championship · "
+            : "") +
+          "Week " +
           r.week +
           " · " +
           new Date(r.created_at).toLocaleString("en-US", {
@@ -173,7 +184,7 @@ document.addEventListener("input", (e) => {
     q("[data-submit]").disabled = !ticket;
   }
 });
-import { simulate, price, joint } from "./model.js";
+import { simulate, price, joint } from "./model.js?v=ladder1";
 const q = (s) => document.querySelector(s),
   local = !du && location.origin === "http://127.0.0.1:8765";
 const base = "https://xvnkwtiydyrksucgiphi.supabase.co",
@@ -259,6 +270,31 @@ function quote(p) {
     : price(p, margin / 100);
 }
 let market = "Champion";
+let rootBoard,
+  ladder = false,
+  sending = false;
+const drafts = new Map();
+function activateGroup(lower) {
+  ladder = lower;
+  data = boardForGroup(rootBoard, lower ? "consolation" : "championship");
+  const model = simulate(data, 42, 50000, du ? 290466 : 1907081848);
+  ({ teams, games, N, round } = model);
+  const draft = drafts.get(lower);
+  picks = draft?.picks || [];
+  stake = draft?.stake ?? 25;
+  market = lower ? "7th place" : "Champion";
+  if (local) data.futures = model.futures;
+  const control = q("#boards");
+  if (control) {
+    control.hidden = !rootBoard.consolation;
+    for (const b of control.querySelectorAll("button"))
+      b.setAttribute(
+        "aria-pressed",
+        String((b.dataset.group === "consolation") === lower),
+      );
+  }
+  setupSpotlight();
+}
 function chance(ids) {
   return ids[0] >= 100 ? data.futures[ids[0]].p : joint(games, ids);
 }
@@ -284,6 +320,9 @@ function detail(i) {
     " • " +
     fmt(t.mu) +
     " projected</summary>" +
+    (!t.projection
+      ? "<small>History only · ESPN has no complete lineup projection.</small>"
+      : "") +
     line("Season / last four", fmt(t.mean) + " / " + fmt(t.recent)) +
     line("Middle 68% of scores", fmt(t.mu - t.sd) + " to " + fmt(t.mu + t.sd)) +
     (t.starters || [])
@@ -409,22 +448,26 @@ function setupSpotlight() {
     .sort((a, b) => b.title - a.title);
   const slides = [
     [
-      "2026 PLAYOFFS",
-      "The Road to the Championship",
-      field.length +
-        " teams left · " +
-        (round === 0 ? "2 first-round byes · " : "") +
-        "1 champion",
+      ladder ? "2026 CONSOLATION LADDER" : "2026 PLAYOFFS",
+      ladder ? "The Race for Seventh" : "The Road to the Championship",
+      ladder
+        ? "6 teams · 3 games each week · Places 7–12"
+        : field.length +
+          " teams left · " +
+          (round === 0 ? "2 first-round byes · " : "") +
+          "1 champion",
     ],
   ];
   for (const [title, t] of [
-    ["Championship favorite", field[0]],
+    [ladder ? "Consolation favorite" : "Championship favorite", field[0]],
     ["Biggest underdog", field.at(-1)],
   ]) {
     slides.push([
       title,
       t.name,
-      pct(t.title / N) + " title chance · Seed " + t.seed,
+      pct(t.title / N) +
+        (ladder ? " to finish seventh · Seed " : " title chance · Seed ") +
+        t.seed,
     ]);
   }
   const matchup = (ids) => ids.map((i) => teams[i].name).join(" vs ");
@@ -445,11 +488,11 @@ function setupSpotlight() {
       total(highest).toFixed(1) + " combined points",
     ]);
   const pair = Object.values(data.futures || {})
-    .filter((f) => f.market === "Final matchup")
+    .filter((f) => f.market === (ladder ? "Top pairing" : "Final matchup"))
     .sort((a, b) => b.p - a.p)[0];
   if (pair)
     slides.push([
-      "Most likely final",
+      ladder ? "Most likely top pairing" : "Most likely final",
       matchup(pair.ids),
       pct(pair.p) + " chance of this matchup",
     ]);
@@ -495,7 +538,14 @@ function setupSpotlight() {
   show();
 }
 function render() {
-  const tabs = ["Board", "Futures", "Bracket", "My slip", "League"];
+  q("#message").textContent = "";
+  const tabs = [
+    "Board",
+    "Futures",
+    ladder ? "Ladder" : "Bracket",
+    "My slip",
+    "League",
+  ];
   q("nav").innerHTML = tabs
     .map(
       (t, i) =>
@@ -511,10 +561,10 @@ function render() {
   let h =
     '<div class="flex"><b>' +
     [
-      names[round],
-      "Title futures",
-      "Playoff bracket",
-      "My slip",
+      ladder ? "Consolation · Round " + (round + 1) : names[round],
+      ladder ? "Consolation futures" : "Title futures",
+      ladder ? "Consolation ladder" : "Playoff bracket",
+      ladder ? "Consolation slip" : "My slip",
       "Alerts",
       admin ? "Commissioner" : "League slips",
     ][page] +
@@ -548,7 +598,7 @@ function render() {
       "%</small></div>";
   if (!page && picks[0] >= 100)
     h +=
-      "<p>Submit or remove your championship future in My slip before adding matchup picks.</p>";
+      "<p>Submit or remove your future in My slip before adding matchup picks.</p>";
   if (!page) h += '<div class="games">' + games.map(game).join("") + "</div>";
 
   if (page === 1) {
@@ -557,7 +607,10 @@ function render() {
     );
     h +=
       '<div class="tools markets">' +
-      ["Champion", "Reach final", "Final matchup"]
+      (ladder
+        ? ["7th place", "Top game", "Top pairing"]
+        : ["Champion", "Reach final", "Final matchup"]
+      )
         .map(
           (m) =>
             '<button data-market="' +
@@ -573,6 +626,9 @@ function render() {
     h +=
       "<small>" +
       {
+        "7th place": "Win the consolation ladder",
+        "Top game": "Play in the final game for seventh",
+        "Top pairing": "Pick both teams in the game for seventh",
         Champion: "Win the championship",
         "Reach final": "Advance to the championship game",
         "Final matchup": "Pick both finalists, in either order",
@@ -626,7 +682,7 @@ function render() {
         .map(
           (games, r) =>
             "<h3>" +
-            names[r] +
+            (ladder ? "Week " + (15 + r) : names[r]) +
             "</h3>" +
             games
               .map(([a, b, x, y]) =>
@@ -639,7 +695,23 @@ function render() {
         )
         .join("") +
       "</article>";
-    if (!round)
+    if (ladder) {
+      h +=
+        "<p>Projected format for places 7–12. Winners move up one game and losers move down. The top winner and bottom loser stay in place. The final top game decides seventh. ESPN pairings take priority.</p>";
+      if (round < 2)
+        for (const [i, t] of teams.entries()) {
+          h +=
+            "<article>" +
+            team(i) +
+            "<small>Projected Week " +
+            (16 + round) +
+            " opponents</small>" +
+            t.opp
+              .map((n, j) => (n ? line(esc(teams[j].name), pct(n / N)) : ""))
+              .join("") +
+            "</article>";
+        }
+    } else if (!round)
       for (const i of [0, 1])
         h +=
           "<article>" +
@@ -649,8 +721,9 @@ function render() {
             .map((n, j) => (n ? line(esc(teams[j].name), pct(n / N)) : ""))
             .join("") +
           "</article>";
-    h +=
-      "<small>Future rounds assume a fixed bracket, one week per round. ESPN pairings supersede projections.</small>";
+    if (!ladder)
+      h +=
+        "<small>Future rounds assume a fixed bracket, one week per round. ESPN pairings supersede projections.</small>";
   }
   const p = chance(picks);
   if (page === 3)
@@ -733,6 +806,22 @@ document.addEventListener("click", async (e) => {
   const b = e.target.closest("button");
   if (!b || !data) return;
   const d = b.dataset;
+  if (sending) return;
+  if (d.group && du && rootBoard.consolation) {
+    const next = d.group === "consolation";
+    if (next !== ladder) {
+      drafts.set(ladder, { picks, stake });
+      activateGroup(next);
+      if (page === 5 || page === 4) page = 0;
+      const url = new URL(location.href);
+      url.searchParams.delete("inbox");
+      if (next) url.searchParams.set("consolation", "1");
+      else url.searchParams.delete("consolation");
+      history.replaceState(null, "", url);
+      render();
+    }
+    return;
+  }
   if (d.copy != null && publisher && shareUrl) {
     try {
       await navigator.clipboard.writeText(shareUrl);
@@ -771,7 +860,9 @@ document.addEventListener("click", async (e) => {
     }
     b.disabled = true;
     try {
+      sending = true;
       const result = await feed("submit", {
+        group: ladder ? "consolation" : "championship",
         name,
         selections: picks,
         version: data.at,
@@ -791,6 +882,8 @@ document.addEventListener("click", async (e) => {
     } catch (err) {
       b.disabled = false;
       if (q("#result")) q("#result").textContent = err.message;
+    } finally {
+      sending = false;
     }
     return;
   }
@@ -855,6 +948,11 @@ document.addEventListener("click", async (e) => {
           Math.floor(x / 6) !== Math.floor(k / 6) ||
           (x % 3 === 2) !== (k % 3 === 2),
       );
+      if (next.length >= 4) {
+        q("#message").textContent =
+          "Four picks maximum. Remove a pick to add another.";
+        return;
+      }
       picks = [...next, k];
     }
   } else return;
@@ -874,13 +972,16 @@ async function start() {
           ).json(),
         }
       : await api("read");
-    data = payload.board;
+    rootBoard = payload.board;
     pushKey = payload.publicKey;
     shareUrl = payload.shareUrl || "";
-    const model = simulate(data, 42, 50000, du ? 290466 : 1907081848);
-    ({ teams, games, N, round } = model);
-    if (local) data.futures = model.futures;
-    setupSpotlight();
+    activateGroup(
+      !!(
+        du &&
+        rootBoard.consolation &&
+        new URLSearchParams(location.search).has("consolation")
+      ),
+    );
     q("#content").hidden = false;
     q("form").hidden = true;
     publisher = local || payload.publisher === true;
@@ -903,7 +1004,11 @@ async function start() {
         timeZone: "America/Chicago",
         timeZoneName: "short",
       }) +
-      '</p><p>50,000 bracket trials. Current round uses 65% ESPN recommended lineup, 25% season scoring and 10% last four. Later rounds and missing lineups use 70% season and 30% recent. Weekly variance is shrunk toward the playoff field. Questionable players retain ESPN estimates. No external injury or sportsbook adjustments. Future pairings assume no reseeding. Scores are pregame estimates.</p><label>Moneyline and futures overround <input id="margin" type="range" min="0" max="30" step=".5" value="4.5"></label><p>Spreads and totals stay at -110. Selecting a side replaces the spread or moneyline for that game.</p>';
+      "</p><p>50,000 bracket trials. Current round uses 65% ESPN recommended lineup, 25% season scoring and 10% last four. Later rounds and missing lineups use 70% season and 30% recent. Weekly variance is shrunk toward the playoff field. Questionable players retain ESPN estimates. No external injury or sportsbook adjustments. Championship pairings assume no reseeding." +
+      (du
+        ? " Consolation assumes a three-game ladder with weekly movement."
+        : "") +
+      ' Scores are pregame estimates.</p><label>Moneyline and futures overround <input id="margin" type="range" min="0" max="30" step=".5" value="4.5"></label><p>Spreads and totals stay at -110. Selecting a side replaces the spread or moneyline for that game.</p>';
     q("#margin").oninput = (e) => {
       margin = +e.target.value;
       render();

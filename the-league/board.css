@@ -408,3 +408,25 @@ summary {
 #tlplay .hero svg {
   pointer-events: none;
 }
+
+#tlplay #boards:not([hidden]) {
+  display: flex;
+  padding: 7px 12px;
+  gap: 6px;
+  background: #141719;
+}
+#tlplay #boards button {
+  flex: 1;
+  border-radius: 8px;
+  font-weight: bold;
+  background: #25292e;
+  color: #d3dbe1;
+}
+#tlplay #boards button[aria-pressed="true"] {
+  background: var(--lime);
+  color: #111614;
+}
+#tlplay #message:not(:empty) {
+  padding: 12px;
+  color: var(--lime);
+}

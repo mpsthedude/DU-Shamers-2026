@@ -17,10 +17,17 @@ async function publish() {
   const { simulate } = await import("../the-league/model.js");
   const { summarize } =
     await import("../supabase/functions/playoff-board/predictions.js");
-  const { games, futures } = simulate(board, 42, 50000, league);
-  board.futures = futures;
-  board.outcomes = summarize(games);
-  board.lines = games.map(({ spread, total }) => ({ spread, total }));
+  for (const group of du ? [board, board.consolation] : [board]) {
+    const { games, futures } = simulate(
+      { ...group, league, year: board.year },
+      42,
+      50000,
+      league,
+    );
+    group.futures = futures;
+    group.outcomes = summarize(games);
+    group.lines = games.map(({ spread, total }) => ({ spread, total }));
+  }
   board.closes = process.env[scope + "_PICKS_CLOSE"];
   board.fixedDemo = true;
   if (!Number.isFinite(Date.parse(board.closes)))

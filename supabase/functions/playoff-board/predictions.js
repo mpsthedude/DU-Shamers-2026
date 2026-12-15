@@ -1,5 +1,29 @@
 // Pure validation shared by the browser preview and Edge Function.
-export function prediction(board, input, now = Date.now()) {
+export function boardForGroup(root, group = "championship") {
+  if (group === "championship") return root;
+  if (
+    group !== "consolation" ||
+    root.league !== 290466 ||
+    root.consolation?.type !== "consolation"
+  )
+    return null;
+  return {
+    ...root.consolation,
+    league: root.league,
+    year: root.year,
+    members: root.members,
+    closes: root.closes,
+    fixedDemo: root.fixedDemo,
+  };
+}
+export function prediction(root, input, now = Date.now()) {
+  const board = boardForGroup(root, input.group);
+  if (!board) return null;
+  const entry = validate(board, input, now);
+  if (entry && board.type === "consolation") entry.ticket.group = "consolation";
+  return entry;
+}
+function validate(board, input, now) {
   const { name, selections, version } = input;
   const week = 14 + board.rounds.length;
   if (

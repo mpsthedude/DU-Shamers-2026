@@ -109,3 +109,66 @@ test("DU and The League reject mismatched snapshots and have separate app scopes
     assert.equal(m.scope, m.start_url);
   }
 });
+test("Consolation rises and falls one game at a time with separate simulated tickets", async () => {
+  const { simulate } = await import("../the-league/model.js");
+  const { prediction, summarize } =
+    await import("../supabase/functions/playoff-board/predictions.js");
+  const b = {
+    ...sample,
+    type: "consolation",
+    league: 290466,
+    at: new Date().toISOString(),
+    teams: sample.teams.map((t, i) => ({
+      ...t,
+      seed: i + 7,
+      name: "Seed " + (i + 7),
+    })),
+    rounds: [
+      [
+        [0, 1, 0, 0],
+        [2, 3, 0, 0],
+        [4, 5, 0, 0],
+      ],
+    ],
+  };
+  const { teams, games, N, futures } = simulate(b, 42, 50000, 290466);
+  assert.equal(
+    teams.reduce((sum, t) => sum + t.title, 0),
+    N,
+  );
+  assert.equal(
+    teams.reduce((sum, t) => sum + t.final, 0),
+    2 * N,
+  );
+  for (const t of teams)
+    assert.equal(
+      t.opp.reduce((a, b) => a + b),
+      N,
+    );
+  assert.equal(teams[0].opp[1], 0);
+  assert.equal(teams[0].opp[2] + teams[0].opp[3], games[0].wins);
+  assert.equal(teams[0].opp[4] + teams[0].opp[5], N - games[0].wins);
+  const board = {
+    league: 290466,
+    members: ["A"],
+    closes: new Date(Date.now() + 60000).toISOString(),
+    consolation: { ...b, futures, lines: games, outcomes: summarize(games) },
+  };
+  const input = {
+    name: "A",
+    stake: 50,
+    group: "consolation",
+    version: b.at,
+    selections: [1, 7, 13],
+  };
+  const ticket = prediction(board, input);
+  assert.equal(ticket.ticket.group, "consolation");
+  assert.equal(ticket.items.length, 3);
+  assert.match(
+    prediction(board, { ...input, selections: [100] }).items[0],
+    /7th place/,
+  );
+  assert.equal(prediction({ ...board, league: 1907081848 }, input), null);
+  assert.equal(prediction(board, { ...input, group: "other" }), null);
+  assert.equal(prediction(board, { ...input, selections: [18] }), null);
+});

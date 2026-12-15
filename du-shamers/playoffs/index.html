@@ -11,7 +11,7 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="apple-touch-icon" href="./du192.png" />
     <link rel="icon" href="./du192.png" />
-    <link rel="stylesheet" href="./board.css?v=du2026" />
+    <link rel="stylesheet" href="./board.css?v=duLadder1" />
   </head>
   <body>
     <div id="tlplay">
@@ -46,6 +46,10 @@
       </form>
       <div id="message" role="status"></div>
       <section id="content" hidden>
+        <div id="boards" hidden role="group" aria-label="Choose playoff board">
+          <button data-group="championship">Championship</button>
+          <button data-group="consolation">Consolation</button>
+        </div>
         <div class="hero">
           <svg viewBox="0 0 140 120" aria-hidden="true">
             <defs>
@@ -96,6 +100,6 @@
         points have no cash value and cannot be purchased or redeemed.
       </footer>
     </div>
-    <script type="module" src="./board.js?v=du2026"></script>
+    <script type="module" src="./board.js?v=duLadder1"></script>
   </body>
 </html>

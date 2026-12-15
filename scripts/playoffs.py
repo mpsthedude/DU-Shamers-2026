@@ -21,9 +21,9 @@ async def refresh():
         raise ValueError('No matching playoff snapshot')
     history = [await api.get_matchup_info(league, w, 2026) for w in range(1,s['current_week']+1)]
     lineups = []
-    for team in s['standings'][:6]:
+    for team in s['standings'][:12 if du else 6]:
         t = await api.optimize_lineup(league, team['team_id'], s['current_week'], 2026)
-        if not t.get('weekly_projection_available'):
+        if not t.get('weekly_projection_available') or not t.get('recommended_lineup'):
             continue
         flags = {p['player']:p.get('espn_injury_status') for p in t['injury_and_availability']}
         starters = [dict(name=p['name'], position=p['position'], status=flags.get(p['name'])) for group in t['recommended_lineup']['starters'].values() for p in group]
@@ -35,13 +35,14 @@ def save(data):
         raise ValueError('Wrong league or member count')
     weeks = [ast.literal_eval(w) if isinstance(w,str) else w for w in data['history']]
     teams = []
-    for t in sorted(data['standings'],key=lambda x:x['rank'])[:6]:
+    for t in sorted(data['standings'],key=lambda x:x['rank'])[:12 if du else 6]:
         name = t['team_name']
         def find(week):
             return next((m[side+'_score'],m[other+'_team']) for m in week for side,other in [('home','away'),('away','home')] if m[side+'_team']==name)
         scores = [find(w)[0] for w in weeks[:14]]
         lineup = next((l for l in data['lineups'] if l['team_id']==t['team_id']),{})
         teams.append(dict(name=name,seed=t['rank'],record=f"{t['wins']}-{t['losses']}",scores=scores,**lineup))
+    lower,teams=teams[6:],teams[:6]
     if len(teams)!=6 or next(t['team_id'] for t in data['standings'] if t['rank']==2)!=(9 if du else 7):
         raise ValueError('Verify playoff seeding')
     names=[t['name'] for t in teams]
@@ -66,6 +67,29 @@ def save(data):
         raise ValueError('Unexpected quarterfinals')
     private.mkdir(parents=True,exist_ok=True)
     out=dict(members=[t['team_name'] for t in data['standings']],league=league,year=2026,at=datetime.now(timezone.utc).isoformat(),teams=teams,rounds=rounds)
+    if du:
+        ladder=[]
+        lower_names=[t['name'] for t in lower]
+        for week in weeks[14:]:
+            games=[[lower_names.index(m['home_team']),lower_names.index(m['away_team']),m['home_score'],m['away_score']] for m in week if m['home_team'] in lower_names and m['away_team'] in lower_names]
+            if sorted(i for g in games for i in g[:2])!=list(range(6)):
+                raise ValueError('Verify consolation matchups')
+            if not ladder:
+                games.sort(key=lambda g:min(g[:2]))
+                if [sorted(g[:2]) for g in games]!=[[0,1],[2,3],[4,5]]:
+                    raise ValueError('Unexpected consolation order')
+            else:
+                earlier=ladder[-1]
+                if any(x==y for a,b,x,y in earlier):
+                    raise ValueError('Verify consolation tiebreak')
+                won=[a if x>y else b for a,b,x,y in earlier]
+                lost=[b if x>y else a for a,b,x,y in earlier]
+                order=[{won[0],won[1]},{lost[0],won[2]},{lost[1],lost[2]}]
+                if any(set(g[:2]) not in order for g in games):
+                    raise ValueError('ESPN pairings differ from projected ladder, verify order')
+                games.sort(key=lambda g:order.index(set(g[:2])))
+            ladder.append(games)
+        out['consolation']=dict(type='consolation',teams=lower,rounds=ladder,at=out['at'])
     tmp=snapshot.with_suffix('.tmp')
     tmp.write_text(json.dumps(out),encoding='utf8')
     tmp.replace(snapshot)
