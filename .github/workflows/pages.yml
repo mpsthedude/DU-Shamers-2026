@@ -35,6 +35,10 @@ jobs:
         with:
           path: "_site"
 
+      # Pages sometimes lists zero artifacts immediately after a successful upload.
+      - name: Allow time for Pages artifact indexing
+        run: sleep 15
+
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
