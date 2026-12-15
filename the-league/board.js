@@ -1,0 +1,830 @@
+import { prediction, summarize, quoteTicket } from "./predictions.js";
+const link = new URLSearchParams(location.hash.slice(1)).get("league");
+if (link) {
+  sessionStorage.setItem("tl-guest", link);
+  history.replaceState(null, "", location.pathname);
+}
+const guest = sessionStorage.getItem("tl-guest");
+let publisher = false,
+  rows = [],
+  notice = "",
+  admin = false;
+let shareUrl=""
+const cache = "tl-sim-tickets";
+let stake = 25,
+  teamChoice = "",
+  alertTimer;
+async function feed(action, extra = {}) {
+  if (!local) return api(action, extra);
+  let list = JSON.parse(localStorage.getItem(cache) || "[]");
+  if (action === "list") return { rows: list };
+  if (action === "submit") {
+    const entry = prediction(data, extra);
+    if (!entry) throw Error("Closed or expired. Refresh the board.");
+    if (
+      list.some(
+        (r) =>
+          r.name === entry.name &&
+          r.week === entry.week &&
+          JSON.stringify(r.items) === JSON.stringify(entry.items),
+      )
+    )
+      throw Error("Already submitted.");
+    list.unshift({
+      ...entry,
+      id: crypto.randomUUID(),
+      created_at: new Date().toISOString(),
+      status: "new",
+    });
+  } else if (action === "moderate")
+    list.find((r) => r.id === extra.id).status = extra.status;
+  localStorage.setItem(cache, JSON.stringify(list));
+  if (action === "submit") showAlert();
+}
+async function loadFeed() {
+  try {
+    rows = (await feed("list")).rows;
+  } catch {
+    notice = "Could not refresh league picks.";
+  }
+  if (page === 5) render();
+}
+function shared() {
+  const visible = admin ? rows : rows.filter((r) => r.status !== "hidden");
+  return (
+    '<div class="tools"><button data-refresh>Refresh</button>' +
+    (publisher
+      ? "<button data-admin>" +
+        (admin ? "League view" : "Commissioner dashboard") +
+        "</button>"
+      : "") +
+    (admin&&publisher&&shareUrl?'<button data-copy>Copy member link</button>':'') +
+    '</div><p role="status">' +
+    esc(notice) +
+    "</p><small>Simulated wagers · Self-reported team names" +
+    (local ? " · This browser only" : "") +
+    "</small>" +
+    (admin
+      ? line(
+          "Submissions",
+          rows.length +
+            " total · " +
+            rows.filter((r) => r.status === "new").length +
+            " new",
+        )
+      : "") +
+    (visible
+      .map(
+        (r) =>
+          "<article><b>" +
+          esc(r.name) +
+          "</b><small>Week " +
+          r.week +
+          " · " +
+          new Date(r.created_at).toLocaleString("en-US", {
+            timeZone: "America/Chicago",
+          }) +
+          " CT</small>" +
+          (r.ticket ? receipt(r.ticket) : "") +
+          r.items
+            .map((item) => '<div class="line">' + esc(item) + "</div>")
+            .join("") +
+          (admin
+            ? '<div class="tools">' +
+              esc(r.status) +
+              '<button data-review="' +
+              esc(r.id) +
+              '">' +
+              (r.status === "hidden" ? "Restore" : "Mark reviewed") +
+              "</button>" +
+              (r.status !== "hidden"
+                ? '<button data-hide="' + esc(r.id) + '">Hide</button>'
+                : "") +
+              "</div>"
+            : "") +
+          "</article>",
+      )
+      .join("") || "<p>No predictions yet.</p>")
+  );
+}
+
+function receipt(t) {
+  if (!t) return "<small>Enter 1 to 1,000 whole play points.</small>";
+  return (
+    '<div class="receipt">' +
+    line("Stake · " + (t.odds > 0 ? "+" : "") + t.odds, t.stake + " pts") +
+    line("Potential win", "+" + t.profit.toFixed(2) + " pts") +
+    line("Total return", t.total.toFixed(2) + " pts") +
+    "</div>"
+  );
+}
+function showAlert() {
+  if (!publisher) return;
+  const box = q("#toast");
+  box.hidden = false;
+  box.innerHTML =
+    "<button data-inbox>New simulated wager · Review in dashboard ›</button>";
+  clearTimeout(alertTimer);
+  alertTimer = setTimeout(() => (box.hidden = true), 10000);
+}
+function submitPanel() {
+  return (
+    '<article><div class="k">SIMULATED ' +
+    (picks.length > 1 ? picks.length + "-LEG PARLAY" : "SINGLE") +
+    '</div><p><label>Your team<select id="who"><option value="">Choose a team</option>' +
+    data.members
+      .map(
+        (name, i) =>
+          '<option value="' +
+          i +
+          '" ' +
+          (teamChoice === String(i) ? "selected" : "") +
+          ">" +
+          esc(name) +
+          "</option>",
+      )
+      .join("") +
+    '</select></label></p><label>Stake in play points<input id="stake" type="number" min="1" max="1000" step="1" inputmode="numeric" value="' +
+    stake +
+    '"></label><div class="tools">' +
+    [10, 25, 50, 100]
+      .map((n) => '<button data-stake="' + n + '">' + n + " pts</button>")
+      .join("") +
+    '</div><div id="calc" aria-live="polite">' +
+    receipt(quoteTicket(data, picks, stake)) +
+    '</div><p>Everyone in The League can see your simulated slip. Points have no cash value.</p><button class="tray" data-submit>Place simulated wager</button><p role="status" id="result"></p></article>'
+  );
+}
+document.addEventListener("input", (e) => {
+  if (e.target.id === "who") teamChoice = e.target.value;
+  if (e.target.id === "stake") {
+    stake = Number(e.target.value);
+    const ticket = quoteTicket(data, picks, stake);
+    q("#calc").innerHTML = receipt(ticket);
+    q("[data-submit]").disabled = !ticket;
+  }
+});
+import { simulate, price, joint } from "./model.js";
+const q = (s) => document.querySelector(s),
+  local = location.origin === "http://127.0.0.1:8765";
+const base = "https://xvnkwtiydyrksucgiphi.supabase.co",
+  key = "sb_publishable_oTJVPjW_EdOokBZfTSJKaA_GuUwJjOF";
+let token = sessionStorage.getItem("tl-session"),
+  data,
+  teams,
+  games,
+  N,
+  round,
+  page = 0,
+  picks = [],
+  margin = 4.5,
+  percent = false,
+  sort = "title",
+  pushKey;
+const esc = (x) =>
+  String(x)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+const pct = (x) => (100 * x).toFixed(1) + "%",
+  fmt = (x) => x.toFixed(1);
+const line = (a, b) =>
+  '<div class="flex line"><span>' + a + "</span><b>" + b + "</b></div>";
+async function api(action, extra = {}) {
+  const res = await fetch(base + "/functions/v1/playoff-board", {
+    method: "POST",
+    headers: {
+      apikey: key,
+      ...(token ? { Authorization: "Bearer " + token } : {}),
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      action,
+      ...extra,
+      guest: token ? undefined : guest,
+    }),
+    cache: "no-store",
+  });
+  if (res.status === 409) throw Error("Already submitted.");
+  if (res.status === 422) throw Error("Closed or outdated. Refresh the board.");
+  if (!res.ok)
+    throw Error(
+      "Could not access The League. Check your membership or sign in again.",
+    );
+  return res.json();
+}
+function team(i) {
+  const t = teams[i],
+    abbr = t.name
+      .split(" ")
+      .map((w) => w[0])
+      .join("")
+      .slice(0, 2);
+  return (
+    '<div class="team"><span class="logo" style="background:' +
+    ["#ffdc83", "var(--lime)", "#89c9ff", "#ff8589", "#e2b8ff", "#ffaf68"][i] +
+    '">' +
+    esc(abbr) +
+    '</span><div><b class="' +
+    (i === 1 ? "on" : "") +
+    '">' +
+    esc(t.name) +
+    "</b><small>#" +
+    t.seed +
+    " · " +
+    esc(t.record) +
+    "</small></div></div>"
+  );
+}
+const names = [
+  "Quarterfinals",
+  "Semifinals",
+  "Championship",
+  "My slip",
+  "Alerts",
+];
+function quote(p) {
+  return percent
+    ? pct(Math.min(1, p * (1 + margin / 100)))
+    : price(p, margin / 100);
+}
+let market = "Champion";
+function chance(ids) {
+  return ids[0] >= 100 ? data.futures[ids[0]].p : joint(games, ids);
+}
+function label(k) {
+  if (k >= 100) {
+    const f = data.futures[k];
+    return f.market + " · " + f.ids.map((i) => esc(teams[i].name)).join(" vs ");
+  }
+  const g = games[Math.floor(k / 6)],
+    j = k % 3,
+    row = k % 6 >= 3 ? 1 : 0,
+    sp = g.spread * (row ? -1 : 1);
+  return j === 2
+    ? "Game " + (1 + Math.floor(k / 6)) + (row ? " under " : " over ") + g.total
+    : esc(teams[g.ids[row]].name) +
+        (j ? " ML" : " " + (sp > 0 ? "+" : "") + sp);
+}
+function detail(i) {
+  const t = teams[i];
+  return (
+    "<details><summary>" +
+    esc(t.name) +
+    " • " +
+    fmt(t.mu) +
+    " projected</summary>" +
+    line("Season / last four", fmt(t.mean) + " / " + fmt(t.recent)) +
+    line("Middle 68% of scores", fmt(t.mu - t.sd) + " to " + fmt(t.mu + t.sd)) +
+    (t.starters || [])
+      .map((p) =>
+        line(esc(p.position) + " · " + esc(p.name), esc(p.status || "")),
+      )
+      .join("") +
+    "</details>"
+  );
+}
+function distribution(g) {
+  const paths = g.ids.map((i, j) => {
+    const { mu, sd } = teams[i];
+    const points = Array.from({ length: 101 }, (_, k) => {
+      const score = 40 + k * 1.6;
+      return (
+        10 +
+        3 * k +
+        "," +
+        (80 - (1150 / sd) * Math.exp(-0.5 * ((score - mu) / sd) ** 2))
+      );
+    });
+    return (
+      '<polyline fill="none" stroke="' +
+      (j ? "#89c9ff" : "#b1fa45") +
+      '" stroke-width="2" points="' +
+      points.join(" ") +
+      '"/>'
+    );
+  });
+  return (
+    '<details><summary>Projected score distributions</summary><svg viewBox="0 0 320 104" width="100%" role="img" aria-label="Estimated score distributions in fantasy points">' +
+    paths.join("") +
+    [40, 80, 120, 160, 200]
+      .map(
+        (x, i) =>
+          '<text x="' +
+          (10 + 75 * i) +
+          '" y="97" text-anchor="middle" fill="#b7bfc3" font-size="11">' +
+          x +
+          "</text>",
+      )
+      .join("") +
+    "</svg>" +
+    g.ids
+      .map(
+        (i, j) =>
+          '<span style="color:' +
+          (j ? "#89c9ff" : "#b1fa45") +
+          '">' +
+          esc(teams[i].name) +
+          " · " +
+          fmt(teams[i].mu) +
+          "</span><br>",
+      )
+      .join("") +
+    "</details>"
+  );
+}
+function game(g, id) {
+  let h =
+    '<article><div class="grid"><small>GAME 0' +
+    (id + 1) +
+    "</small><small>Spread</small><small>ML</small><small>Total</small></div>";
+  g.ids.forEach((i, row) => {
+    const sp = g.spread * (row ? -1 : 1),
+      p = row ? 1 - g.wins / N : g.wins / N;
+    h +=
+      '<div class="grid">' +
+      team(i) +
+      [(sp > 0 ? "+" : "") + sp, "", (row ? "U " : "O ") + g.total]
+        .map((v, j) => {
+          const k = 6 * id + row * 3 + j,
+            on = picks.includes(k);
+          return (
+            '<button data-pick="' +
+            k +
+            '" aria-label="' +
+            label(k) +
+            '" aria-pressed="' +
+            on +
+            '" ' +
+            (g.started || stale() || picks[0] >= 100 ? "disabled" : "") +
+            ">" +
+            (on ? "✓ " : "") +
+            v +
+            '<span class="price">' +
+            (j === 1 ? quote(p) : percent ? "52.4%" : "-110") +
+            "</span></button>"
+          );
+        })
+        .join("") +
+      "</div>";
+  });
+  return (
+    h +
+    (g.started
+      ? line("In progress • pregame model", g.scores.join(" : "))
+      : "") +
+    '<div class="bar"><i style="width:' +
+    pct(g.wins / N) +
+    '"></i></div><div class="flex"><small>' +
+    pct(g.wins / N) +
+    "</small><small>Win probability</small><small>" +
+    pct(1 - g.wins / N) +
+    "</small></div>" +
+    distribution(g) +
+    g.ids.map(detail).join("") +
+    "</article>"
+  );
+}
+function stale() {
+  return Date.now() >= Date.parse(data.closes) || (!data.fixedDemo && Date.now() - Date.parse(data.at) > 21600000);
+}
+function render() {
+  const tabs = ["Board", "Futures", "Bracket", "My slip", "League"];
+  q("nav").innerHTML = tabs
+    .map(
+      (t, i) =>
+        '<button data-page="' +
+        (i === 4 ? 5 : i) +
+        '" class="' +
+        (page === (i === 4 ? 5 : i) ? "on" : "") +
+        '">' +
+        t +
+        "</button>",
+    )
+    .join("");
+  q("#spot").innerHTML =
+    '<span class="k">TITLE WATCH · SEED 2</span><h2>' + esc(teams[1].name) + '</h2><b>' +
+    pct(teams[1].title / N) +
+    "</b> title chance · " +
+    (round === 0
+      ? "First-round bye"
+      : pct(teams[1].final / N) + " to reach final");
+  let h =
+    '<div class="flex"><b>' +
+    [
+      names[round],
+      "Title futures",
+      "Playoff bracket",
+      "My slip",
+      "Alerts",
+      admin ? "Commissioner" : "League slips",
+    ][page] +
+    "</b><small>Week " +
+    (15 + round) +
+    " · Half PPR</small></div>";
+  if(data.fixedDemo)h+='<small>Fixed simulation · ESPN data from '+new Date(data.at).toLocaleDateString("en-US",{timeZone:"America/Chicago"})+' · Closes '+new Date(data.closes).toLocaleString("en-US",{timeZone:"America/Chicago",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})+' CT</small>'
+  if (stale()) h += "<p>Archived snapshot. Refresh required for new picks.</p>";
+  if (page === 0)
+    h +=
+      '<div class="tools"><button data-mode>' +
+      (percent ? "Implied %" : "American") +
+      "</button><button data-fair>" +
+      (margin ? "Show fair ML" : "Show modeled ML") +
+      "</button><small>Margin " +
+      margin +
+      "%</small></div>";
+  if (!page && picks[0] >= 100)
+    h +=
+      "<p>Submit or remove your championship future in My slip before adding matchup picks.</p>";
+  if (!page) h += '<div class="games">' + games.map(game).join("") + "</div>";
+
+  if (page === 1) {
+    const entries = Object.entries(data.futures || {}).filter(
+      ([, f]) => f.market === market,
+    );
+    h +=
+      '<div class="tools markets">' +
+      ["Champion", "Reach final", "Final matchup"]
+        .map(
+          (m) =>
+            '<button data-market="' +
+            m +
+            '" aria-pressed="' +
+            (m === market) +
+            '">' +
+            m +
+            "</button>",
+        )
+        .join("") +
+      "</div>";
+    h +=
+      "<small>" +
+      {
+        Champion: "Win the championship",
+        "Reach final": "Advance to the championship game",
+        "Final matchup": "Pick both finalists, in either order",
+      }[market] +
+      " · Singles only</small>";
+    if (!entries.length) h += "<p>No open selections for this market.</p>";
+    else
+      h +=
+        '<div class="flex"><button data-sort>Sort by ' +
+        (sort === "title" ? "chance" : "seed") +
+        " ⇅</button><small>Fair chance · Slip odds</small></div>";
+    if (picks.length && picks[0] < 100)
+      h += "<p>Submit or clear your matchup picks before adding a future.</p>";
+    for (const [id, f] of entries.sort(([, a], [, b]) =>
+      sort === "title" ? b.p - a.p : a.ids[0] - b.ids[0],
+    )) {
+      const k = Number(id),
+        selected = picks.includes(k),
+        ticket = quoteTicket(data, [k], 25);
+      const closed =
+        stale() || Date.now() >= Date.parse(data.closes) || !ticket;
+      const blocked = picks.length && picks[0] < 100;
+      h +=
+        '<article><div class="flex"><div>' +
+        f.ids.map(team).join("<small>vs</small>") +
+        '</div><div class="flex"><b>' +
+        pct(f.p) +
+        '</b><button class="future" data-pick="' +
+        k +
+        '" aria-label="' +
+        label(k) +
+        '" aria-pressed="' +
+        selected +
+        '" ' +
+        (closed || blocked ? "disabled" : "") +
+        ">" +
+        (closed
+          ? "Closed"
+          : (selected ? "✓ " : "") +
+            (ticket.odds > 0 ? "+" : "") +
+            ticket.odds) +
+        '</button></div></div><div class="bar"><i style="width:' +
+        pct(f.p) +
+        '"></i></div></article>';
+    }
+  }
+  if (page === 2) {
+    h +=
+      "<article>" +
+      data.rounds
+        .map(
+          (games, r) =>
+            "<h3>" +
+            names[r] +
+            "</h3>" +
+            games
+              .map(([a, b, x, y]) =>
+                line(
+                  esc(teams[a].name) + " vs " + esc(teams[b].name),
+                  x || y ? x + " : " + y : "TBD",
+                ),
+              )
+              .join(""),
+        )
+        .join("") +
+      "</article>";
+    if (!round)
+      for (const i of [0, 1])
+        h +=
+          "<article>" +
+          team(i) +
+          "<p>Bye · Projected semifinal opponent</p>" +
+          teams[i].opp
+            .map((n, j) => (n ? line(esc(teams[j].name), pct(n / N)) : ""))
+            .join("") +
+          "</article>";
+    h +=
+      "<small>Future rounds assume a fixed bracket, one week per round. ESPN pairings supersede projections.</small>";
+  }
+  const p = chance(picks);
+  if (page === 3)
+    h +=
+      "<article>" +
+      (picks
+        .map((k) =>
+          line(
+            label(k) + " · " + pct(chance([k])),
+            '<button data-pick="' +
+              k +
+              '" aria-label="Remove selection">Remove</button>',
+          ),
+        )
+        .join("") || "Select lines on the board.") +
+      "</article>" +
+      (picks.length
+        ? line("Fair chance & odds", pct(p) + " · " + price(p))
+        : "") +
+      "<p>Up to four picks. Simulated slips use the standard 4.5% margin or -110 for single spreads and totals. Display filters do not change the slip.</p>";
+  if (page === 3 && picks.length) h += submitPanel();
+  if (page === 5) h += shared();
+  if (page === 4)
+    h +=
+      "<article>On iPhone, open this page in Safari, tap Share → Add to Home Screen, then launch The League and sign in.<p>Receive simulated wager and ESPN board alerts.</p>" +
+      (local
+        ? "Local preview shows in-app alerts only. <button data-demo>Preview alert</button>"
+        : '<div class="tools"><button data-alert="enable">Enable alerts</button><button data-alert="test">Test</button><button data-alert="disable">Disable</button></div>') +
+      '<p role="status" id="pushmsg"></p></article>';
+  q("main").innerHTML = h;
+  q("#tltray").innerHTML =
+    '<button class="tray flex" data-page="' +
+    (page === 3 ? (picks[0] >= 100 ? 1 : 0) : 3) +
+    '"><span>' +
+    (page === 3
+      ? picks[0] >= 100
+        ? "‹ Futures"
+        : "‹ Board"
+      : picks.length > 1
+        ? picks.length + "-leg parlay ⌃"
+        : "My slip (" + picks.length + ")") +
+    "</span><span>" +
+    (picks.length ? pct(p) + " estimated chance" : "Select a line") +
+    "</span></button>";
+}
+
+async function push(action) {
+  const reg = await navigator.serviceWorker.getRegistration(location.href);
+  if (!reg || !reg.scope.endsWith("/the-league/") || !reg.pushManager)
+    throw Error("Open the installed app and retry.");
+  const permission =
+    action === "enable"
+      ? await Notification.requestPermission()
+      : Notification.permission;
+  let sub = await reg.pushManager.getSubscription();
+  if (action === "enable") {
+    if (permission !== "granted")
+      throw Error("Allow notifications in device settings.");
+    const bytes = Uint8Array.from(
+      atob(pushKey.replaceAll("-", "+").replaceAll("_", "/")),
+      (c) => c.charCodeAt(0),
+    );
+    sub ??= await reg.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: bytes,
+    });
+  }
+  if (!sub) throw Error("No alerts enabled on this device.");
+  await api(action, { sub: sub.toJSON() });
+  if (action === "disable") await sub.unsubscribe();
+  return {
+    enable: "Enabled on this device.",
+    disable: "Disabled on this device.",
+    test: "Test sent to push service.",
+  }[action];
+}
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("button");
+  if (!b || !data) return;
+  const d = b.dataset;
+ if(d.copy!=null&&publisher&&shareUrl){
+ try{await navigator.clipboard.writeText(shareUrl);b.textContent='Member link copied'}
+ catch{window.prompt('Copy the private league link',shareUrl)}
+ return
+ }
+  if (d.demo != null) {
+    showAlert();
+    return;
+  }
+  if (d.inbox != null && publisher) {
+    page = 5;
+    admin = true;
+    q("#toast").hidden = true;
+    notice = "";
+    await loadFeed();
+    return;
+  }
+  if (d.stake) {
+    q("#stake").value = d.stake;
+    q("#stake").dispatchEvent(new Event("input", { bubbles: true }));
+    return;
+  }
+  if (d.submit != null) {
+    if (!quoteTicket(data, picks, stake)) {
+      q("#result").textContent = "Choose a valid play-point amount.";
+      return;
+    }
+    const name = data.members[q("#who").value];
+    if (!name) {
+      q("#result").textContent = "Choose your team first.";
+      return;
+    }
+    b.disabled = true;
+    try {
+      const result = await feed("submit", {
+        name,
+        selections: picks,
+        version: data.at,
+        stake,
+      });
+      picks = [];
+      page = 5;
+      admin = false;
+      notice =
+        "Simulated wager saved." +
+        (local
+          ? " Local preview only."
+          : result.alertQueued
+            ? " Commissioner alert sent to push service."
+            : " Saved to commissioner inbox.");
+      await loadFeed();
+    } catch (err) {
+      b.disabled = false;
+      if (q("#result")) q("#result").textContent = err.message;
+    }
+    return;
+  }
+  if (d.admin != null && publisher) {
+    admin = !admin;
+    notice = "";
+    await loadFeed();
+    return;
+  }
+  if (d.refresh != null || d.page === "5") {
+    notice = "";
+    page = 5;
+    await loadFeed();
+    return;
+  }
+  if (d.review || d.hide) {
+    try {
+      await feed("moderate", {
+        id: d.review || d.hide,
+        status: d.hide ? "hidden" : "reviewed",
+      });
+    } catch {
+      notice = "Update failed.";
+    }
+    await loadFeed();
+    return;
+  }
+  if (b.id === "alerts") page = 4;
+  else if (b.id === "logout") {
+    try {
+      if (!local) await push("disable");
+    } catch {}
+    sessionStorage.removeItem("tl-session");
+    sessionStorage.removeItem("tl-guest");
+    location.reload();
+    return;
+  } else if (d.alert) {
+    let status = q("#pushmsg");
+    try {
+      status.textContent = await push(d.alert);
+    } catch (err) {
+      status.textContent = err.message;
+    }
+    return;
+  } else if (d.market) market = d.market;
+  else if (d.page != null) page = +d.page;
+  else if (d.mode != null) percent = !percent;
+  else if (d.sort != null) sort = sort === "title" ? "seed" : "title";
+  else if (d.fair != null) {
+    margin = margin ? 0 : 4.5;
+    q("#margin").value = margin;
+  } else if (d.pick != null) {
+    const k = +d.pick;
+    if (picks.includes(k)) picks = picks.filter((x) => x !== k);
+    else if (k >= 100) {
+      if (!stale() && (!picks.length || picks[0] >= 100)) picks = [k];
+    } else if (picks[0] >= 100) {
+      page = 3;
+    } else if (!stale()) {
+      const next = picks.filter(
+        (x) =>
+          Math.floor(x / 6) !== Math.floor(k / 6) ||
+          (x % 3 === 2) !== (k % 3 === 2),
+      );
+      picks = [...next, k];
+    }
+  } else return;
+  render();
+});
+async function start() {
+  q("#alerts").hidden = true;
+  if (!local && !token && !guest) {
+    q("form").hidden = false;
+    return;
+  }
+  try {
+    const payload = local
+      ? {
+          board: await (
+            await fetch("./board.json", { cache: "no-store" })
+          ).json(),
+        }
+      : await api("read");
+    data = payload.board;
+    pushKey = payload.publicKey;
+ shareUrl = payload.shareUrl || '';
+    const model = simulate(data);
+    ({ teams, games, N, round } = model);
+    if (local) data.futures = model.futures;
+    q("#content").hidden = false;
+    q("form").hidden = true;
+    publisher = local || payload.publisher === true;
+    if (local) {
+      data.outcomes = summarize(games);
+      data.lines = games.map(({ spread, total }) => ({ spread, total }));
+      data.closes = new Date(Date.parse(data.at) + 21600000).toISOString();
+    }
+    q("#alerts").hidden = !publisher;
+    if (location.search.includes("inbox") && publisher) {
+      page = 5;
+      admin = true;
+      await loadFeed();
+    }
+    q("#logout").hidden = local;
+    q("#message").textContent = "";
+    q("#method").innerHTML =
+      "<p>ESPN · " +
+      new Date(data.at).toLocaleString("en-US", {
+        timeZone: "America/Chicago",
+        timeZoneName: "short",
+      }) +
+      '</p><p>50,000 bracket trials. Current round uses 65% ESPN recommended lineup, 25% season scoring and 10% last four. Later rounds and missing lineups use 70% season and 30% recent. Weekly variance is shrunk toward the playoff field. Questionable players retain ESPN estimates. No external injury or sportsbook adjustments. Future pairings assume no reseeding. Scores are pregame estimates.</p><label>Moneyline and futures overround <input id="margin" type="range" min="0" max="30" step=".5" value="4.5"></label><p>Spreads and totals stay at -110. Selecting a side replaces the spread or moneyline for that game.</p>';
+    q("#margin").oninput = (e) => {
+      margin = +e.target.value;
+      render();
+    };
+    render();
+  } catch (err) {
+    data = null;
+    q("#message").textContent = err.message;
+    q("form").hidden = local;
+  }
+}
+q("form").onsubmit = async (e) => {
+  e.preventDefault();
+  const [email, password] = e.target.elements;
+  try {
+    const res = await fetch(base + "/auth/v1/token?grant_type=password", {
+      method: "POST",
+      headers: { apikey: key, "Content-Type": "application/json" },
+      body: JSON.stringify({ email: email.value, password: password.value }),
+    });
+    password.value = "";
+    if (!res.ok) throw Error();
+    token = (await res.json()).access_token;
+    sessionStorage.setItem("tl-session", token);
+    await start();
+  } catch {
+    q("#message").textContent = "Sign in failed. Try again.";
+  }
+};
+if (!local && "serviceWorker" in navigator)
+  navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch(() => {});
+start();
+
+window.addEventListener("storage", (e) => {
+  if (e.key === cache) {
+    if (
+      JSON.parse(e.newValue || "[]").length >
+      JSON.parse(e.oldValue || "[]").length
+    )
+      showAlert();
+    if (page === 5) loadFeed();
+  }
+});

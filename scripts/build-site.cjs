@@ -42,3 +42,9 @@ const tripHtml = fs.readFileSync(path.join(root, 'kentucky', 'index.html'), 'utf
   .replace(/assets\/[\w.-]+\.webp/g, asset => `${asset}?v=${tripVersion(asset)}`);
 fs.writeFileSync(path.join(tripOutput, 'index.html'), tripHtml);
 console.log('Prepared the public site with content-versioned asset URLs.');
+const playoffs = path.join(output, 'the-league');
+fs.mkdirSync(playoffs,{recursive:true});
+for (const file of ['index.html','board.css','board.js','model.js','sw.js','manifest.webmanifest','tl192.png','tl512.png']) {
+  fs.copyFileSync(path.join(root,'the-league',file),path.join(playoffs,file));
+}
+fs.copyFileSync(path.join(root,'supabase/functions/playoff-board/predictions.js'),path.join(playoffs,'predictions.js'));

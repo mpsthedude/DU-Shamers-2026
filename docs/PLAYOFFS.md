@@ -1,0 +1,27 @@
+# The League Playoff Sportsbook
+
+The 2026 playoff app is a separate private analysis experience at /the-league/. Entertainment simulation with 1 to 1,000 nonredeemable play points per slip. No money, entry fees or prizes. Do not upload .local, include private JSON in Pages or enable external access to the preview server.
+
+## Local preview
+
+From the DU project, run node scripts/build-site.cjs and python scripts/playoffs.py serve. Open http://127.0.0.1:8765/the-league/ on this computer only. The local preview bypasses sign-in on that loopback origin. Private ESPN data lives in the ignored .local/tl/board.json. The preview server can read only the listed static assets and the sanitized snapshot.
+
+## Refresh
+
+Use the configured ESPN server environment. From this project run ..\ESPN-Fantasy-Football-MCP-public\.venv\Scripts\python.exe scripts/playoffs.py refresh. Requires the ESPN server's preconfigured credential context. The initial snapshot used connected MCP reads. For an offline import, python scripts/playoffs.py import .local/tl/raw.json accepts standings, history (weekly get_matchup_info results through the current week) and lineups (team_id, projection, starters with name, position and status). Only import immediately after collection. Refresh before kickoff and after finalized rounds. Confirm bracket and semifinal rules before publishing. This version projects pregame results, and does not adjust for live player scoring or determine a final champion after Week 17. Never treat in-progress scores as final. Verify ESPN advances current_week before updating rounds.
+
+## Release checklist
+
+1. Run node --test tests/playoff-model.test.cjs and node scripts/build-site.cjs. Verify no board.json under _site. Publish Pages only after approval.
+2. Review and apply the 20261215143000_playoff_board.sql and 20261215150000_tl_predictions.sql and 20261215160000_tl_simulation.sql migrations in the correct Supabase project. Add explicitly approved confirmed Supabase Auth UUIDs to tl_members and set publisher only for the owner. No automatic DU memberships. No direct database access for anonymous users.
+3. Apply the tl_sim_settings migration. The service initializes an isolated push keypair and private invite in a service-role-only table. Deploy playoff-board with gateway JWT verification disabled for guest requests. The function checks the shared secret or verified Auth user itself. Include both validation modules. The function verifies the caller using Auth getUser and a separate membership check. Test denied reads, nonpublisher writes, two approved accounts and revoked access in staging.
+4. With explicit release approval and a short-lived publisher Supabase access token provided securely as TL_PUBLISHER_TOKEN, run node scripts/publish-playoffs.cjs. This publishes the private snapshot AND sends generic notifications to opted-in devices. Review the failed count. No automatic scheduler or delivery retries.
+5. Check /the-league/ and DU side by side on iOS 16.4+. Install using Safari Share, Add to Home Screen. Sign in, enable alerts, test locked screen delivery, tap to reopen, disable and confirm DU alerts remain unchanged. Verify new snapshot, stale state, expiry and sign-out.
+6. Roll back by reverting Pages changes, disabling the new function and revoking its membership rows. Keep the DU tables intact. Preserve private history under the league's retention rules.
+
+Local verification on December 15 used the connected ESPN MCP and private import. The standalone Python refresh did not have an active ESPN session in this shell. Verify authentication in the configured server environment before scheduling refreshes.
+
+
+## Prediction access
+
+Commissioners sign in at /the-league/?inbox and select Copy member link. The guest link grants access to the entire board and visible slips. Team names are self-reported. Rotate the invite on suspected sharing. Keep links out of source control. Local preview uses browser storage. Published fixed simulations use the announced kickoff cutoff instead of expiring after six hours. Publish a fresh board for each round. Test with node --test tests/playoff-*.test.cjs.

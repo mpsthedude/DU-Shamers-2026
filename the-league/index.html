@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>The League Playoff Sportsbook</title>
+    <meta name="theme-color" content="#191c1e" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./tl192.png" />
+    <link rel="icon" href="./tl192.png" />
+    <link rel="stylesheet" href="./board.css" />
+  </head>
+  <body>
+    <div id="tlplay">
+      <header>
+        <svg width="39" height="42" viewBox="0 0 40 44">
+          <path fill="var(--lime)" d="M1 3 20 0 39 3 36 30 20 44 4 30Z" />
+          <path
+            fill="#131914"
+            d="M6 10H23L22 15H17L14 29H9L12 15H6ZM25 10H31L27 24H33L31 29H20Z"
+          />
+        </svg>
+        <div>
+          <div class="brand">THE LEAGUE</div>
+          <span class="k">PLAYOFF SPORTSBOOK</span>
+        </div>
+        <button id="alerts" style="margin-left: auto">Alerts</button>
+      </header>
+      <div class="simlabel">SIMULATION &nbsp; • &nbsp; PLAY POINTS ONLY</div>
+      <div id="toast" role="status" hidden></div>
+      <form hidden>
+        <p>
+          League members can open the private league link without signing in.
+        </p>
+        <h2>Commissioner sign in</h2>
+        <input
+          type="email"
+          required
+          placeholder="Email"
+          aria-label="Email"
+          autocomplete="username"
+        /><input
+          type="password"
+          required
+          placeholder="Password"
+          aria-label="Password"
+          autocomplete="current-password"
+        /><button>Sign in</button>
+      </form>
+      <div id="message" role="status"></div>
+      <section id="content" hidden>
+        <div class="hero">
+          <svg viewBox="0 0 140 120" aria-hidden="true">
+            <defs>
+              <linearGradient id="cupTL">
+                <stop stop-color="#709644" />
+                <stop offset=".28" stop-color="#eeffc2" />
+                <stop offset=".56" stop-color="#a1d951" />
+                <stop offset=".8" stop-color="#54783a" />
+                <stop offset="1" stop-color="#d6ff85" />
+              </linearGradient>
+            </defs>
+            <path
+              stroke="#acfd42"
+              stroke-opacity=".16"
+              stroke-width="13"
+              d="M0 130 75 -10M30 130 105 -10M60 130 135 -10M90 130 165 -10"
+            />
+            <g transform="rotate(10 75 55)">
+              <path
+                fill="none"
+                stroke="#a1ca68"
+                stroke-width="5"
+                d="M52 26H31Q32 58 61 58M98 26H119Q118 58 89 58"
+              />
+              <path
+                fill="url(#cupTL)"
+                d="M45 17H105Q103 63 80 69V82L95 91H55L70 82V69Q47 62 45 17M52 94H98L102 104H48Z"
+              />
+              <path
+                fill="#36532c"
+                d="M75 29 79 38 89 39 81 46 84 56 75 50 66 56 69 46 61 39 71 38Z"
+              />
+            </g>
+          </svg>
+          <div id="spot"></div>
+        </div>
+        <nav></nav>
+        <main></main>
+        <div id="tltray" aria-live="polite"></div>
+        <details id="info">
+          <summary>Model, data &amp; account</summary>
+          <div id="method"></div>
+          <button id="logout">Sign out</button>
+        </details>
+      </section>
+      <footer>
+        <strong>For entertainment only.</strong> All wagers are simulated. Play
+        points have no cash value and cannot be purchased or redeemed.
+      </footer>
+    </div>
+    <script type="module" src="./board.js"></script>
+  </body>
+</html>

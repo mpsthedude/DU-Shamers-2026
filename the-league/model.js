@@ -1,0 +1,110 @@
+const avg = (a) => a.reduce((s, v) => s + v, 0) / a.length;
+export function price(p, margin = 0) {
+  const q = p * (1 + margin);
+  if (!(q > 0 && q < 1)) return "—";
+  return q >= 0.5
+    ? "-" + Math.round((100 * q) / (1 - q))
+    : "+" + Math.round((100 * (1 - q)) / q);
+}
+export function simulate(data, seed = 42, N = 50000) {
+  if (
+    data.league !== 1907081848 ||
+    data.year !== 2026 ||
+    data.teams.length !== 6
+  )
+    throw Error("League mismatch");
+  const round = data.rounds.length - 1;
+  const teams = data.teams.map((t) => {
+    const mean = avg(t.scores),
+      recent = avg(t.scores.slice(-4)),
+      base = 0.7 * mean + 0.3 * recent;
+    const valid =
+      t.projection > 0 &&
+      !t.starters.some((p) =>
+        ["OUT", "IR", "BYE", "SUSPENSION"].includes(p.status),
+      );
+    return {
+      ...t,
+      mean,
+      recent,
+      base,
+      mu: valid ? 0.65 * t.projection + 0.25 * mean + 0.1 * recent : base,
+      variance: (avg(t.scores.map((x) => (x - mean) ** 2)) * 14) / 13,
+      final: 0,
+      title: 0,
+      opp: Array(6).fill(0),
+    };
+  });
+  const pooled = avg(teams.map((t) => t.variance));
+  teams.forEach((t) => (t.sd = Math.sqrt((14 * t.variance + 8 * pooled) / 22)));
+  const half = (x) => Math.round(x * 2) / 2;
+  const games = data.rounds.at(-1).map(([a, b, x, y]) => ({
+    ids: [a, b],
+    scores: [x, y],
+    started: !!(x || y),
+    spread: half(teams[b].mu - teams[a].mu),
+    total: half(teams[a].mu + teams[b].mu),
+    wins: 0,
+    samples: new Uint8Array(N),
+  }));
+  const rand = () =>
+    ((seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) + 0.5) / 4294967296;
+  function score(i, current = false) {
+    const t = teams[i];
+    return (
+      (current ? t.mu : t.base) +
+      t.sd * Math.sqrt(-2 * Math.log(rand())) * Math.cos(2 * Math.PI * rand())
+    );
+  }
+  const win = (a, b) => (score(a) > score(b) ? a : b);
+  const pairs = new Map();
+  for (let r = 0; r < N; r++) {
+    let winners = games.map((g) => {
+      const [a, b] = g.ids,
+        x = score(a, true),
+        y = score(b, true);
+      g.samples[r] =
+        (x + g.spread > y ? 1 : 8) |
+        (x > y ? 2 : 16) |
+        (x + y > g.total ? 4 : 32);
+      if (x > y) g.wins++;
+      return x > y ? a : b;
+    });
+    if (round === 0) {
+      const opp = winners.find((i) => i === 3 || i === 4),
+        other = winners.find((i) => i !== opp);
+      teams[0].opp[opp]++;
+      teams[1].opp[other]++;
+      winners = [win(0, opp), win(1, other)];
+    }
+    for (const i of round === 2 ? games[0].ids : winners) teams[i].final++;
+    if (round < 2) {
+      const pair = Math.min(...winners) * 6 + Math.max(...winners);
+      pairs.set(pair, (pairs.get(pair) || 0) + 1);
+    }
+    teams[round === 2 ? winners[0] : win(...winners)].title++;
+  }
+  // Market ids are disjoint from the weekly selection bitmask.
+  const futures = {};
+  function add(id, market, ids, count) {
+    if (count > 0 && count < N) futures[id] = { market, ids, p: count / N };
+  }
+  teams.forEach((t, i) => {
+    add(100 + i, "Champion", [i], t.title);
+    if (round < 2) add(110 + i, "Reach final", [i], t.final);
+  });
+  for (const [pair, count] of pairs)
+    add(120 + pair, "Final matchup", [Math.floor(pair / 6), pair % 6], count);
+  return { teams, games, N, round, futures };
+}
+export function joint(games, picks) {
+  if (!picks.length) return 0;
+  const n = games[0].samples.length;
+  let count = 0;
+  for (let i = 0; i < n; i++)
+    if (
+      picks.every((k) => games[Math.floor(k / 6)].samples[i] & (1 << (k % 6)))
+    )
+      count++;
+  return count / n;
+}

@@ -1,0 +1,79 @@
+const test = require("node:test"),
+  assert = require("node:assert/strict"),
+  vm = require("node:vm"),
+  fs = require("node:fs"),
+  { stripTypeScriptTypes } = require("node:module");
+test("shared link cannot review, publish, subscribe or impersonate a commissioner", async () => {
+  let handler;
+  const source = fs
+    .readFileSync("supabase/functions/playoff-board/index.ts", "utf8")
+    .replace(/^import .*$/gm, "");
+  const sandbox = {
+    Response,
+    validEndpoint: () => true,
+    createClient: () => ({
+      from: () => ({select(){return this},eq(){return this},maybeSingle:async()=>({data:{invite:"x".repeat(40)}})}),
+      auth: { getUser: async () => ({ data: { user: null } }) },
+    }),
+    Deno: { env: { get: () => "x".repeat(40) }, serve: (f) => (handler = f) },
+  };
+  vm.runInNewContext(stripTypeScriptTypes(source), sandbox);
+  for (const action of ["moderate", "publish", "enable", "test", "disable"]) {
+    const r = await handler(
+      new Request("https://example.com", {
+        method: "POST",
+        body: JSON.stringify({
+          action,
+          status: "hidden",
+          publisher: true,
+          guest: "x".repeat(40),
+        }),
+      }),
+    );
+    assert.equal(r.status, 403);
+  }
+  const r = await handler(
+    new Request("https://example.com", {
+      method: "POST",
+      body: JSON.stringify({ action: "list", guest: "wrong" }),
+    }),
+  );
+  assert.equal(r.status, 401);
+});
+test("prediction rules reject stale, conflicting and late selections", async () => {
+  const { prediction } =
+    await import("../supabase/functions/playoff-board/predictions.js");
+  const board = {
+    outcomes: { 7: 1, 56: 1 },
+    members: ["A"],
+    teams: [{ name: "A" }, { name: "B" }],
+    rounds: [[[0, 1, 0, 0]]],
+    at: new Date().toISOString(),
+    closes: new Date(Date.now() + 60000).toISOString(),
+    lines: [{ spread: 2, total: 200 }],
+  };
+  const entry = {
+    stake: 100,
+    selections: [1, 2],
+    version: board.at,
+    name: "A",
+  };
+  assert.equal(prediction(board, entry).items.length, 2);
+  for (const change of [
+    { selections: [0, 1] },
+    { name: "C" },
+    { version: "old" },
+    { selections: [1, 4] },
+  ])
+    assert.equal(prediction(board, { ...entry, ...change }), null);
+  assert.equal(prediction(board, entry, Date.parse(board.closes)), null);
+});
+test("play points, joint outcomes, and simulated return calculations", async () => {
+  const { quoteTicket, summarize } =
+    await import("../supabase/functions/playoff-board/predictions.js");
+  const board = { outcomes: summarize([{ samples: [7, 7, 11, 56] }]) };
+  assert.equal(quoteTicket(board, [0], 100).total, 190.91);
+  assert.equal(quoteTicket(board, [1, 2], 100).odds, -109);
+  for (const stake of [0, 1001, NaN, 1.5, "10", -2])
+    assert.equal(quoteTicket(board, [0], stake), null);
+});

@@ -1,0 +1,22 @@
+{
+  "name": "The League Playoff Sportsbook",
+  "short_name": "The League",
+  "id": "/the-league/",
+  "start_url": "/the-league/",
+  "scope": "/the-league/",
+  "display": "standalone",
+  "background_color": "#101214",
+  "theme_color": "#191c1e",
+  "icons": [
+    {
+      "src": "tl192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "tl512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
