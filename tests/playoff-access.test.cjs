@@ -3,7 +3,7 @@ const test = require("node:test"),
   vm = require("node:vm"),
   fs = require("node:fs"),
   { stripTypeScriptTypes } = require("node:module");
-test("shared link cannot review, publish, subscribe or impersonate a commissioner", async () => {
+for (const du of [false, true]) test((du ? "DU invitation" : "Public League access") + " cannot grant commissioner rights", async () => {
   let handler;
   const source = fs
     .readFileSync("supabase/functions/_shared/playoff-service.ts", "utf8")
@@ -12,12 +12,12 @@ test("shared link cannot review, publish, subscribe or impersonate a commissione
     Response,
     validEndpoint: () => true,
     createClient: () => ({
-      from: () => ({select(){return this},eq(){return this},maybeSingle:async()=>({data:{invite:"x".repeat(40)}})}),
+      from: () => ({select(){return this},order(){return this},neq(field,value){return {data:field==="status" && value==="hidden" ? [] : ["hidden"]}},eq(){return this},maybeSingle:async()=>({data:{invite:"x".repeat(40)}})}),
       auth: { getUser: async () => ({ data: { user: null } }) },
     }),
     Deno: { env: { get: () => "x".repeat(40) }, serve: (f) => (handler = f) },
   };
-  vm.runInNewContext(stripTypeScriptTypes(source.replace("export function","function")+"\nregisterPlayoffs(false)"), sandbox);
+  vm.runInNewContext(stripTypeScriptTypes(source.replace("export function","function")+"\nregisterPlayoffs("+du+")"), sandbox);
   for (const action of ["moderate", "publish", "enable", "test", "disable"]) {
     const r = await handler(
       new Request("https://example.com", {
@@ -30,15 +30,16 @@ test("shared link cannot review, publish, subscribe or impersonate a commissione
         }),
       }),
     );
-    assert.equal(r.status, 403);
+    assert.equal(r.status, du ? 403 : 401);
   }
   const r = await handler(
     new Request("https://example.com", {
       method: "POST",
-      body: JSON.stringify({ action: "list", guest: "wrong" }),
+      body: JSON.stringify({ action: "list" }),
     }),
   );
-  assert.equal(r.status, 401);
+  assert.equal(r.status, du ? 401 : 200);
+  if (!du) assert.deepEqual(await r.json(), { rows: [] });
 });
 test("prediction rules reject stale, conflicting and late selections", async () => {
   const { prediction } =
