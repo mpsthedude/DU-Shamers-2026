@@ -2,30 +2,40 @@
 const fs = require("node:fs");
 const path = require("node:path");
 async function publish() {
+  const du = process.argv.includes("--du");
+  const league = du ? 290466 : 1907081848;
+  const scope = du ? "DU_PLAY" : "TL";
   const board = JSON.parse(
-    fs.readFileSync(path.join(__dirname, "../.local/tl/board.json"), "utf8"),
+    fs.readFileSync(
+      path.join(
+        __dirname,
+        du ? "../.local/du/board.json" : "../.local/tl/board.json",
+      ),
+      "utf8",
+    ),
   );
   const { simulate } = await import("../the-league/model.js");
   const { summarize } =
     await import("../supabase/functions/playoff-board/predictions.js");
-  const { games, futures } = simulate(board);
+  const { games, futures } = simulate(board, 42, 50000, league);
   board.futures = futures;
   board.outcomes = summarize(games);
   board.lines = games.map(({ spread, total }) => ({ spread, total }));
-  board.closes = process.env.TL_PICKS_CLOSE;
+  board.closes = process.env[scope + "_PICKS_CLOSE"];
   board.fixedDemo = true;
   if (!Number.isFinite(Date.parse(board.closes)))
-    throw Error("Set TL_PICKS_CLOSE to the verified kickoff in ISO UTC");
-  const token = process.env.TL_PUBLISHER_TOKEN;
+    throw Error("Set the league cutoff to the verified kickoff in ISO UTC");
+  const token = process.env[scope + "_PUBLISHER_TOKEN"];
   if (
     !token ||
-    board.league !== 1907081848 ||
+    board.league !== league ||
     board.year !== 2026 ||
     Date.now() - Date.parse(board.at) > 6 * 3600000
   )
     throw Error("Fresh private snapshot and publisher session required");
   const res = await fetch(
-    "https://xvnkwtiydyrksucgiphi.supabase.co/functions/v1/playoff-board",
+    "https://xvnkwtiydyrksucgiphi.supabase.co/functions/v1/" +
+      (du ? "du-playoff-board" : "playoff-board"),
     {
       method: "POST",
       headers: {

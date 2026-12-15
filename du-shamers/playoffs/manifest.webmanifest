@@ -1,0 +1,22 @@
+{
+  "name": "DU Shamers Playoff Sportsbook",
+  "short_name": "DU Playoffs",
+  "id": "/du-shamers/playoffs/",
+  "start_url": "/du-shamers/playoffs/",
+  "scope": "/du-shamers/playoffs/",
+  "display": "standalone",
+  "background_color": "#101214",
+  "theme_color": "#191c1e",
+  "icons": [
+    {
+      "src": "du192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "du512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

@@ -6,9 +6,15 @@ export function price(p, margin = 0) {
     ? "-" + Math.round((100 * q) / (1 - q))
     : "+" + Math.round((100 * (1 - q)) / q);
 }
-export function simulate(data, seed = 42, N = 50000) {
+export function simulate(
+  data,
+  seed = 42,
+  N = 50000,
+  expectedLeague = 1907081848,
+) {
   if (
-    data.league !== 1907081848 ||
+    ![1907081848, 290466].includes(expectedLeague) ||
+    data.league !== expectedLeague ||
     data.year !== 2026 ||
     data.teams.length !== 6
   )

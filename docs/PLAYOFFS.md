@@ -25,3 +25,9 @@ Local verification on December 15 used the connected ESPN MCP and private import
 ## Prediction access
 
 Commissioners sign in at /the-league/?inbox and select Copy member link. The guest link grants access to the entire board and visible slips. Team names are self-reported. Rotate the invite on suspected sharing. Keep links out of source control. Local preview uses browser storage. Published fixed simulations use the announced kickoff cutoff instead of expiring after six hours. Publish a fresh board for each round. Test with node --test tests/playoff-*.test.cjs.
+
+## DU Shamers Playoff Sportsbook
+
+Use /du-shamers/playoffs/ and /du-shamers/playoffs/?inbox. The second page has its own manifest, service worker scope, icons, browser storage keys, isolated du_play_ tables and du-playoff-board function. The build copies only public interface code. Both function entrypoints pass fixed configuration to _shared/playoff-service.ts. Always deploy with the shared predictions and endpoint validators. Server code authenticates guest links or verified commissioner accounts before returning private data.
+
+For DU use scripts/playoffs.py refresh --du in the configured ESPN environment, or scripts/playoffs.py import .local/du/raw.json --du with the league field set to 290466. Verify the twelve teams and the six playoff seeds, correct week and cutoff. To publish a subsequent round with authorization use node scripts/publish-playoffs.cjs --du with DU_PLAY_PUBLISHER_TOKEN and DU_PLAY_PICKS_CLOSE. The command notifies subscribed DU playoff commissioners only. No shared picks or transactions with the League Bank. To retire this experience remove the DU app build step and disable only the du-playoff-board function.

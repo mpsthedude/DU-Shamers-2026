@@ -1,16 +1,21 @@
+const du = location.pathname.startsWith("/du-shamers/playoffs/");
+const namespace = du ? "du-play-" : "tl-";
+const leagueName = du ? "DU Shamers" : "The League";
+const endpoint = du ? "du-playoff-board" : "playoff-board";
+const appPath = du ? "/du-shamers/playoffs/" : "/the-league/";
 import { prediction, summarize, quoteTicket } from "./predictions.js";
 const link = new URLSearchParams(location.hash.slice(1)).get("league");
 if (link) {
-  sessionStorage.setItem("tl-guest", link);
+  sessionStorage.setItem(namespace + "guest", link);
   history.replaceState(null, "", location.pathname);
 }
-const guest = sessionStorage.getItem("tl-guest");
+const guest = sessionStorage.getItem(namespace + "guest");
 let publisher = false,
   rows = [],
   notice = "",
   admin = false;
 let shareUrl = "";
-const cache = "tl-sim-tickets";
+const cache = namespace + "sim-tickets";
 let stake = 25,
   teamChoice = "",
   alertTimer;
@@ -154,7 +159,9 @@ function submitPanel() {
       .join("") +
     '</div><div id="calc" aria-live="polite">' +
     receipt(quoteTicket(data, picks, stake)) +
-    '</div><p>Everyone in The League can see your simulated slip. Points have no cash value.</p><button class="tray" data-submit>Place simulated wager</button><p role="status" id="result"></p></article>'
+    "</div><p>Everyone in " +
+    leagueName +
+    ' can see your simulated slip. Points have no cash value.</p><button class="tray" data-submit>Place simulated wager</button><p role="status" id="result"></p></article>'
   );
 }
 document.addEventListener("input", (e) => {
@@ -168,10 +175,10 @@ document.addEventListener("input", (e) => {
 });
 import { simulate, price, joint } from "./model.js";
 const q = (s) => document.querySelector(s),
-  local = location.origin === "http://127.0.0.1:8765";
+  local = !du && location.origin === "http://127.0.0.1:8765";
 const base = "https://xvnkwtiydyrksucgiphi.supabase.co",
   key = "sb_publishable_oTJVPjW_EdOokBZfTSJKaA_GuUwJjOF";
-let token = sessionStorage.getItem("tl-session"),
+let token = sessionStorage.getItem(namespace + "session"),
   data,
   teams,
   games,
@@ -194,7 +201,7 @@ const pct = (x) => (100 * x).toFixed(1) + "%",
 const line = (a, b) =>
   '<div class="flex line"><span>' + a + "</span><b>" + b + "</b></div>";
 async function api(action, extra = {}) {
-  const res = await fetch(base + "/functions/v1/playoff-board", {
+  const res = await fetch(base + "/functions/v1/" + endpoint, {
     method: "POST",
     headers: {
       apikey: key,
@@ -212,7 +219,9 @@ async function api(action, extra = {}) {
   if (res.status === 422) throw Error("Closed or outdated. Refresh the board.");
   if (!res.ok)
     throw Error(
-      "Could not access The League. Check your membership or sign in again.",
+      "Could not access " +
+        leagueName +
+        ". Check your membership or sign in again.",
     );
   return res.json();
 }
@@ -511,7 +520,7 @@ function render() {
     ][page] +
     "</b><small>Week " +
     (15 + round) +
-    " · Half PPR</small></div>";
+    (du ? " · Full PPR</small></div>" : " · Half PPR</small></div>");
   if (data.fixedDemo)
     h +=
       "<small>Fixed simulation · ESPN data from " +
@@ -666,7 +675,9 @@ function render() {
   if (page === 5) h += shared();
   if (page === 4)
     h +=
-      "<article>On iPhone, open this page in Safari, tap Share → Add to Home Screen, then launch The League and sign in.<p>Receive simulated wager and ESPN board alerts.</p>" +
+      "<article>On iPhone, open this page in Safari, tap Share → Add to Home Screen, then launch " +
+      leagueName +
+      " and sign in.<p>Receive simulated wager and ESPN board alerts.</p>" +
       (local
         ? "Local preview shows in-app alerts only. <button data-demo>Preview alert</button>"
         : '<div class="tools"><button data-alert="enable">Enable alerts</button><button data-alert="test">Test</button><button data-alert="disable">Disable</button></div>') +
@@ -690,7 +701,7 @@ function render() {
 
 async function push(action) {
   const reg = await navigator.serviceWorker.getRegistration(location.href);
-  if (!reg || !reg.scope.endsWith("/the-league/") || !reg.pushManager)
+  if (!reg || !reg.scope.endsWith(appPath) || !reg.pushManager)
     throw Error("Open the installed app and retry.");
   const permission =
     action === "enable"
@@ -812,8 +823,8 @@ document.addEventListener("click", async (e) => {
     try {
       if (!local) await push("disable");
     } catch {}
-    sessionStorage.removeItem("tl-session");
-    sessionStorage.removeItem("tl-guest");
+    sessionStorage.removeItem(namespace + "session");
+    sessionStorage.removeItem(namespace + "guest");
     location.reload();
     return;
   } else if (d.alert) {
@@ -866,7 +877,7 @@ async function start() {
     data = payload.board;
     pushKey = payload.publicKey;
     shareUrl = payload.shareUrl || "";
-    const model = simulate(data);
+    const model = simulate(data, 42, 50000, du ? 290466 : 1907081848);
     ({ teams, games, N, round } = model);
     if (local) data.futures = model.futures;
     setupSpotlight();
@@ -916,7 +927,7 @@ q("form").onsubmit = async (e) => {
     password.value = "";
     if (!res.ok) throw Error();
     token = (await res.json()).access_token;
-    sessionStorage.setItem("tl-session", token);
+    sessionStorage.setItem(namespace + "session", token);
     await start();
   } catch {
     q("#message").textContent = "Sign in failed. Try again.";

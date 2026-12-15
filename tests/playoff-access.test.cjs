@@ -6,7 +6,7 @@ const test = require("node:test"),
 test("shared link cannot review, publish, subscribe or impersonate a commissioner", async () => {
   let handler;
   const source = fs
-    .readFileSync("supabase/functions/playoff-board/index.ts", "utf8")
+    .readFileSync("supabase/functions/_shared/playoff-service.ts", "utf8")
     .replace(/^import .*$/gm, "");
   const sandbox = {
     Response,
@@ -17,7 +17,7 @@ test("shared link cannot review, publish, subscribe or impersonate a commissione
     }),
     Deno: { env: { get: () => "x".repeat(40) }, serve: (f) => (handler = f) },
   };
-  vm.runInNewContext(stripTypeScriptTypes(source), sandbox);
+  vm.runInNewContext(stripTypeScriptTypes(source.replace("export function","function")+"\nregisterPlayoffs(false)"), sandbox);
   for (const action of ["moderate", "publish", "enable", "test", "disable"]) {
     const r = await handler(
       new Request("https://example.com", {

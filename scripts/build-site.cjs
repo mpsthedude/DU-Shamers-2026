@@ -48,3 +48,13 @@ for (const file of ['index.html','board.css','board.js','model.js','sw.js','mani
   fs.copyFileSync(path.join(root,'the-league',file),path.join(playoffs,file));
 }
 fs.copyFileSync(path.join(root,'supabase/functions/playoff-board/predictions.js'),path.join(playoffs,'predictions.js'));
+
+// Separate installable app and push scope. Only public UI code is shared.
+const duPlayoffs = path.join(output, 'du-shamers', 'playoffs');
+fs.mkdirSync(duPlayoffs, {recursive:true});
+for(const file of ['index.html','manifest.webmanifest','sw.js','du192.png','du512.png']){
+  fs.copyFileSync(path.join(root,'du-shamers','playoffs',file),path.join(duPlayoffs,file));
+}
+for(const file of ['board.js','board.css','model.js','predictions.js']){
+  fs.copyFileSync(path.join(playoffs,file),path.join(duPlayoffs,file));
+}

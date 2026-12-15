@@ -5,9 +5,10 @@ from pathlib import Path
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 root = Path(__file__).resolve().parents[1]
-private = root / '.local/tl'
+du = '--du' in sys.argv
+private = root / ('.local/du' if du else '.local/tl')
 snapshot = private / 'board.json'
-league = 1907081848
+league = 290466 if du else 1907081848
 
 async def refresh():
     sys.path.insert(0, str(root.parent / 'ESPN-Fantasy-Football-MCP-public'))
@@ -27,9 +28,11 @@ async def refresh():
         flags = {p['player']:p.get('espn_injury_status') for p in t['injury_and_availability']}
         starters = [dict(name=p['name'], position=p['position'], status=flags.get(p['name'])) for group in t['recommended_lineup']['starters'].values() for p in group]
         lineups.append(dict(team_id=team['team_id'], projection=t['weekly_projection_comparison']['recommended_lineup_projection'], starters=starters))
-    return dict(standings=s['standings'], history=history, lineups=lineups)
+    return dict(league=league,standings=s['standings'], history=history, lineups=lineups)
 
 def save(data):
+    if data.get('league',1907081848)!=league or len(data['standings'])!=(12 if du else 10):
+        raise ValueError('Wrong league or member count')
     weeks = [ast.literal_eval(w) if isinstance(w,str) else w for w in data['history']]
     teams = []
     for t in sorted(data['standings'],key=lambda x:x['rank'])[:6]:
@@ -39,7 +42,7 @@ def save(data):
         scores = [find(w)[0] for w in weeks[:14]]
         lineup = next((l for l in data['lineups'] if l['team_id']==t['team_id']),{})
         teams.append(dict(name=name,seed=t['rank'],record=f"{t['wins']}-{t['losses']}",scores=scores,**lineup))
-    if len(teams)!=6 or next(t['team_id'] for t in data['standings'] if t['rank']==2)!=7:
+    if len(teams)!=6 or next(t['team_id'] for t in data['standings'] if t['rank']==2)!=(9 if du else 7):
         raise ValueError('Verify playoff seeding')
     names=[t['name'] for t in teams]
     rounds=[]
@@ -88,6 +91,7 @@ class Preview(SimpleHTTPRequestHandler):
 
 if __name__=='__main__':
     cmd=sys.argv[1]
+    if du and cmd=='serve': raise ValueError('DU preview uses the isolated preview tests')
     if cmd=='serve':
         os.chdir(root/'_site')
         ThreadingHTTPServer(('127.0.0.1',8765),Preview).serve_forever()

@@ -93,3 +93,19 @@ test("champion, finalist and exact pair futures use bracket trials and freeze su
   for (const picks of [[100, 1], [100, 101], [400], ["100"]])
     assert.equal(submit(...picks), null);
 });
+test("DU and The League reject mismatched snapshots and have separate app scopes", async () => {
+  const fs = require("node:fs");
+  const { simulate } = await import("../the-league/model.js");
+  const du = { ...sample, league: 290466 };
+  assert.throws(() => simulate(du));
+  assert.throws(() => simulate(sample, 42, 100, 290466));
+  assert.equal(simulate(du, 42, 100, 290466).teams.length, 6);
+  for (const path of ["the-league", "du-shamers/playoffs"]) {
+    const m = JSON.parse(
+      fs.readFileSync(path + "/manifest.webmanifest", "utf8"),
+    );
+    assert.equal(m.scope, "/" + path + "/");
+    assert.equal(m.scope, m.id);
+    assert.equal(m.scope, m.start_url);
+  }
+});
