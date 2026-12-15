@@ -58,3 +58,9 @@ for(const file of ['index.html','manifest.webmanifest','sw.js','du192.png','du51
 for(const file of ['board.js','board.css','model.js','predictions.js']){
   fs.copyFileSync(path.join(playoffs,file),path.join(duPlayoffs,file));
 }
+
+const inbox = path.join(output, 'playoffs', 'commissioner');
+fs.mkdirSync(inbox,{recursive:true});
+for(const file of ['index.html','inbox.css','inbox.js']){
+  fs.copyFileSync(path.join(root,'playoffs','commissioner',file),path.join(inbox,file));
+}

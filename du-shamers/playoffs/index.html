@@ -100,6 +100,14 @@
         points have no cash value and cannot be purchased or redeemed.
       </footer>
     </div>
-    <script type="module" src="./board.js?v=daily1"></script>
+    <script type="module">
+      if (new URLSearchParams(location.search).has("inbox") && location.hostname !== "127.0.0.1") {
+        document.querySelector("#tlplay").hidden=true;
+        document.querySelector('link[rel="stylesheet"]').href="/playoffs/commissioner/inbox.css";
+        await import("/playoffs/commissioner/inbox.js");
+      } else {
+        await import("./board.js?v=inbox1");
+      }
+    </script>
   </body>
 </html>

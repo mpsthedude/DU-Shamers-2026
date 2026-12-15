@@ -43,3 +43,7 @@ For DU use scripts/playoffs.py refresh --du in the configured ESPN environment, 
 ### DU consolation ladder
 
 The same invitation supports both boards. Add ?consolation=1 before the link fragment to open the ladder directly. The three weekly games cover ranks 7 through 12. The model assumes one game of movement per week with the top winner and bottom loser retaining their positions. Confirm those assumptions against ESPN on each refresh. An unexpected pairing or past tie stops automated imports for review. The two boards keep separate draft slips and share the feed, push settings and commissioner access. Only the server assigns the consolation label and prices the ticket against the selected snapshot.
+
+## Combined commissioner view
+
+Open /playoffs/commissioner/ or either app's ?inbox link. One Supabase sign-in is checked independently by each league service. Only publisher-authorized feeds are included, and the UI indicates unavailable leagues. The combined inbox does not merge database tables, member identities or push subscriptions. Every action uses the source endpoint plus slip ID. The visible page refreshes once per minute. Use the league links under the feed to copy the appropriate invitation or manage that app's alerts. Test the built pages using tests/commissioner-inbox.browser.cjs with playwright-core and Edge.

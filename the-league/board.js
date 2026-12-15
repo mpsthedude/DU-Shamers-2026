@@ -922,6 +922,11 @@ document.addEventListener("click", async (e) => {
     return;
   }
   if (d.admin != null && publisher) {
+    if (!local) {
+      sessionStorage.setItem("playoff-inbox", token);
+      location.assign("?inbox");
+      return;
+    }
     admin = !admin;
     notice = "";
     await loadFeed();
@@ -950,7 +955,8 @@ document.addEventListener("click", async (e) => {
     try {
       if (!local) await push("disable");
     } catch {}
-    sessionStorage.removeItem(namespace + "session");
+    for (const k of ["playoff-inbox", "tl-session", "du-play-session"])
+      sessionStorage.removeItem(k);
     sessionStorage.removeItem(namespace + "guest");
     location.reload();
     return;
@@ -1025,6 +1031,8 @@ async function start() {
       data.closes = new Date(Date.parse(data.at) + 21600000).toISOString();
     }
     q("#alerts").hidden = !publisher;
+    if (publisher && new URLSearchParams(location.search).has("alerts"))
+      page = 4;
     if (location.search.includes("inbox") && publisher) {
       page = 5;
       admin = true;
