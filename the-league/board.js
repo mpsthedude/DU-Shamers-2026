@@ -19,7 +19,11 @@ function savedGuest() {
   }
 }
 if (link) history.replaceState(null, "", location.pathname + location.search);
-let guest = link || sessionStorage.getItem(guestKey) || savedGuest();
+let guest = du ? link || sessionStorage.getItem(guestKey) || savedGuest() : null;
+if (!du) {
+  sessionStorage.removeItem(guestKey);
+  try { localStorage.removeItem(guestKey); } catch {}
+}
 let publisher = false,
   rows = [],
   notice = "",
@@ -866,7 +870,7 @@ document.addEventListener("click", async (e) => {
       await navigator.clipboard.writeText(shareUrl);
       b.textContent = "Member link copied";
     } catch {
-      window.prompt("Copy the private league link", shareUrl);
+      window.prompt("Copy the league link", shareUrl);
     }
     return;
   }
@@ -1008,7 +1012,7 @@ document.addEventListener("click", async (e) => {
 });
 async function start() {
   q("#alerts").hidden = true;
-  if (!local && !token && !guest) {
+  if (du && !local && !token && !guest) {
     q("form").hidden = false;
     return;
   }
@@ -1036,7 +1040,7 @@ async function start() {
       ),
     );
     q("#content").hidden = false;
-    q("form").hidden = true;
+    if (du) q("form").hidden = true;
     publisher = local || payload.publisher === true;
     if (local) {
       data.outcomes = summarize(games);
@@ -1051,7 +1055,7 @@ async function start() {
       admin = true;
       await loadFeed();
     }
-    q("#logout").hidden = local;
+    q("#logout").hidden = local || (!du && !token);
     q("#message").textContent = "";
     q("#method").innerHTML =
       "<p>ESPN · " +
@@ -1072,10 +1076,14 @@ async function start() {
   } catch (err) {
     data = null;
     q("#message").textContent = err.message;
-    q("form").hidden = local;
+    if (!du && token && !rootBoard) {
+      token = null;
+      return start();
+    }
+    if (du) q("form").hidden = local;
   }
 }
-q("form").onsubmit = async (e) => {
+if (du) q("form").onsubmit = async (e) => {
   e.preventDefault();
   const input = e.target.elements[0];
   let code = input.value.trim();

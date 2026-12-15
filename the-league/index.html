@@ -31,14 +31,6 @@
       </header>
       <div class="simlabel">SIMULATION &nbsp; • &nbsp; PLAY POINTS ONLY</div>
       <div id="toast" role="status" hidden></div>
-      <form hidden>
-        <h2>Member access</h2>
-        <p>Open your private league invitation or paste it below. This browser will remember access until you sign out.</p>
-        <input type="password" required placeholder="Private invitation link"
-          aria-label="Private invitation link" autocomplete="off" />
-        <button>Open member board</button>
-        <p><a href="/playoffs/commissioner/" style="color:inherit">Commissioner dashboard</a></p>
-      </form>
       <div id="message" role="status"></div>
       <section id="content" hidden>
         <div class="hero">
@@ -97,7 +89,7 @@
         document.querySelector('link[rel="stylesheet"]').href="/playoffs/commissioner/inbox.css";
         await import("/playoffs/commissioner/inbox.js");
       } else {
-        await import("./board.js?v=members2");
+        await import("./board.js?v=open1");
       }
     </script>
   </body>

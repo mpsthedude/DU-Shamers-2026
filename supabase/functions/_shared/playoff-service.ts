@@ -69,7 +69,9 @@ Deno.serve(async (req) => {
     const body=await req.json()
  const {action,sub,board}=body
  const {invite:secret,public_key:publicKey}=await settings()
- const guest=!!secret && secret.length>=32 && body.guest===secret
+ const guest=du
+   ? !!secret && secret.length>=32 && body.guest===secret
+   : !token && ["read","list","submit"].includes(action)
  let publisher=false
  if(!guest){
  if (!token) return reply({}, 401);
@@ -111,7 +113,7 @@ Deno.serve(async (req) => {
         .select("payload")
         .eq("league", league)
         .single();
-      return data?.payload?.league===league ? reply({ board: data.payload, publicKey,publisher,shareUrl:publisher&&secret?site+"#league="+secret:undefined }) : reply({}, 404);
+      return data?.payload?.league===league ? reply({ board: data.payload, publicKey,publisher,shareUrl:publisher ? (du ? (secret ? site+"#league="+secret : undefined) : site) : undefined }) : reply({}, 404);
     }
     if (action === "publish" && publisher) {
       if (
