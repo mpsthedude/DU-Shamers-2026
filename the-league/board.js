@@ -10,11 +10,16 @@ import {
   quoteTicket,
 } from "./predictions.js?v=daily1";
 const link = new URLSearchParams(location.hash.slice(1)).get("league");
-if (link) {
-  sessionStorage.setItem(namespace + "guest", link);
-  history.replaceState(null, "", location.pathname + location.search);
+const guestKey = namespace + "guest";
+function savedGuest() {
+  try {
+    return localStorage.getItem(guestKey);
+  } catch {
+    return null;
+  }
 }
-const guest = sessionStorage.getItem(namespace + "guest");
+if (link) history.replaceState(null, "", location.pathname + location.search);
+let guest = link || sessionStorage.getItem(guestKey) || savedGuest();
 let publisher = false,
   rows = [],
   notice = "",
@@ -189,7 +194,7 @@ const q = (s) => document.querySelector(s),
   local = !du && location.origin === "http://127.0.0.1:8765";
 const base = "https://xvnkwtiydyrksucgiphi.supabase.co",
   key = "sb_publishable_oTJVPjW_EdOokBZfTSJKaA_GuUwJjOF";
-let token = sessionStorage.getItem(namespace + "session"),
+let token = link || new URLSearchParams(location.search).has("member") ? null : sessionStorage.getItem(namespace + "session"),
   data,
   teams,
   games,
@@ -953,11 +958,14 @@ document.addEventListener("click", async (e) => {
   if (b.id === "alerts") page = 4;
   else if (b.id === "logout") {
     try {
-      if (!local) await push("disable");
+      if (!local && publisher) await push("disable");
     } catch {}
-    for (const k of ["playoff-inbox", "tl-session", "du-play-session"])
-      sessionStorage.removeItem(k);
-    sessionStorage.removeItem(namespace + "guest");
+    if (token) {
+      for (const k of ["playoff-inbox", "tl-session", "du-play-session"])
+        sessionStorage.removeItem(k);
+    }
+    sessionStorage.removeItem(guestKey);
+    try { localStorage.removeItem(guestKey); } catch {}
     location.reload();
     return;
   } else if (d.alert) {
@@ -1012,6 +1020,11 @@ async function start() {
           ).json(),
         }
       : await api("read");
+    if (!local && !token && guest) {
+      sessionStorage.removeItem(namespace + "session");
+      sessionStorage.setItem(guestKey, guest);
+      try { localStorage.setItem(guestKey, guest); } catch {}
+    }
     rootBoard = payload.board;
     pushKey = payload.publicKey;
     shareUrl = payload.shareUrl || "";
@@ -1064,21 +1077,21 @@ async function start() {
 }
 q("form").onsubmit = async (e) => {
   e.preventDefault();
-  const [email, password] = e.target.elements;
+  const input = e.target.elements[0];
+  let code = input.value.trim();
+  input.value = "";
   try {
-    const res = await fetch(base + "/auth/v1/token?grant_type=password", {
-      method: "POST",
-      headers: { apikey: key, "Content-Type": "application/json" },
-      body: JSON.stringify({ email: email.value, password: password.value }),
-    });
-    password.value = "";
-    if (!res.ok) throw Error();
-    token = (await res.json()).access_token;
-    sessionStorage.setItem(namespace + "session", token);
-    await start();
-  } catch {
-    q("#message").textContent = "Sign in failed. Try again.";
+    const invite = new URL(code);
+    code = invite.origin === location.origin && invite.pathname === appPath
+      ? new URLSearchParams(invite.hash.slice(1)).get("league") : "";
+  } catch {}
+  if (!/^[a-f0-9]{64}$/i.test(code || "")) {
+    q("#message").textContent = "Paste the full private invitation for " + leagueName + ".";
+    return;
   }
+  guest = code;
+  token = null;
+  await start();
 };
 if (!local && "serviceWorker" in navigator)
   navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch(() => {});
