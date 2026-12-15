@@ -44,7 +44,14 @@ export function simulate(
       !t.starters.some((p) =>
         ["OUT", "IR", "BYE", "SUSPENSION"].includes(p.status),
       );
+    // Future weeks use exact optimized projections if supplied. Until then use
+    // optimized current roster strength as a proxy, never a manager lineup.
+    const forecast = [15, 16, 17].map((w) => {
+      const points = t.future?.[w] ?? (t.future && valid ? t.projection : null);
+      return points > 0 ? 0.65 * points + 0.25 * mean + 0.1 * recent : base;
+    });
     return {
+      forecast,
       ...t,
       mean,
       recent,
@@ -70,20 +77,20 @@ export function simulate(
   }));
   const rand = () =>
     ((seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) + 0.5) / 4294967296;
-  function score(i, current = false) {
+  function score(i, step = round) {
     const t = teams[i];
     return (
-      (current ? t.mu : t.base) +
+      (step === round ? t.mu : t.forecast[step]) +
       t.sd * Math.sqrt(-2 * Math.log(rand())) * Math.cos(2 * Math.PI * rand())
     );
   }
-  const win = (a, b) => (score(a) > score(b) ? a : b);
+  const win = (a, b, step = 2) => (score(a, step) > score(b, step) ? a : b);
   const pairs = new Map();
   for (let r = 0; r < N; r++) {
     let winners = games.map((g) => {
       const [a, b] = g.ids,
-        x = score(a, true),
-        y = score(b, true);
+        x = score(a),
+        y = score(b);
       g.samples[r] =
         (x + g.spread > y ? 1 : 8) |
         (x > y ? 2 : 16) |
@@ -106,7 +113,7 @@ export function simulate(
             teams[a].opp[b]++;
             teams[b].opp[a]++;
           }
-        winners = pairsNow.map(([a, b]) => win(a, b));
+        winners = pairsNow.map(([a, b]) => win(a, b, step + 1));
       }
       const [a, b] = pairsNow[0];
       teams[a].final++;
@@ -123,7 +130,7 @@ export function simulate(
         other = winners.find((i) => i !== opp);
       teams[0].opp[opp]++;
       teams[1].opp[other]++;
-      winners = [win(0, opp), win(1, other)];
+      winners = [win(0, opp, 1), win(1, other, 1)];
     }
     for (const i of round === 2 ? games[0].ids : winners) teams[i].final++;
     if (round < 2) {

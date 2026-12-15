@@ -8,7 +8,7 @@ import {
   prediction,
   summarize,
   quoteTicket,
-} from "./predictions.js?v=ladder1";
+} from "./predictions.js?v=daily1";
 const link = new URLSearchParams(location.hash.slice(1)).get("league");
 if (link) {
   sessionStorage.setItem(namespace + "guest", link);
@@ -184,7 +184,7 @@ document.addEventListener("input", (e) => {
     q("[data-submit]").disabled = !ticket;
   }
 });
-import { simulate, price, joint } from "./model.js?v=ladder1";
+import { simulate, price, joint } from "./model.js?v=daily1";
 const q = (s) => document.querySelector(s),
   local = !du && location.origin === "http://127.0.0.1:8765";
 const base = "https://xvnkwtiydyrksucgiphi.supabase.co",
@@ -227,7 +227,10 @@ async function api(action, extra = {}) {
     cache: "no-store",
   });
   if (res.status === 409) throw Error("Already submitted.");
-  if (res.status === 422) throw Error("Closed or outdated. Refresh the board.");
+  if (res.status === 422)
+    throw Error(
+      "Round closed or odds changed. Reload and review the latest lines.",
+    );
   if (!res.ok)
     throw Error(
       "Could not access " +
@@ -323,11 +326,26 @@ function detail(i) {
     (!t.projection
       ? "<small>History only · ESPN has no complete lineup projection.</small>"
       : "") +
+    (t.projection
+      ? line("Optimal lineup", t.projection.toFixed(2) + " pts")
+      : "") +
+    (t.openSlots?.length
+      ? "<small>Unfilled slots count as zero: " +
+        esc(t.openSlots.join(", ")) +
+        "</small>"
+      : "") +
     line("Season / last four", fmt(t.mean) + " / " + fmt(t.recent)) +
     line("Middle 68% of scores", fmt(t.mu - t.sd) + " to " + fmt(t.mu + t.sd)) +
     (t.starters || [])
       .map((p) =>
-        line(esc(p.position) + " · " + esc(p.name), esc(p.status || "")),
+        line(
+          esc(p.slot || p.position) + " · " + esc(p.name),
+          esc(
+            [p.status === "ACTIVE" ? "" : p.status, p.points?.toFixed(2)]
+              .filter(Boolean)
+              .join(" "),
+          ),
+        ),
       )
       .join("") +
     "</details>"
@@ -437,7 +455,9 @@ function game(g, id) {
 function stale() {
   return (
     Date.now() >= Date.parse(data.closes) ||
-    (!data.fixedDemo && Date.now() - Date.parse(data.at) > 21600000)
+    (data.daily
+      ? Date.now() - Date.parse(data.at) > 26 * 3600000
+      : !data.fixedDemo && Date.now() - Date.parse(data.at) > 21600000)
   );
 }
 let spotlightTimer;
@@ -573,11 +593,17 @@ function render() {
     (du ? " · Full PPR</small></div>" : " · Half PPR</small></div>");
   if (data.fixedDemo)
     h +=
-      "<small>Fixed simulation · ESPN data from " +
-      new Date(data.at).toLocaleDateString("en-US", {
+      (data.daily
+        ? "<small>Optimal rosters · Updated "
+        : "<small>ESPN snapshot · ") +
+      new Date(data.at).toLocaleString("en-US", {
+        month: "short",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
         timeZone: "America/Chicago",
       }) +
-      " · Closes " +
+      " CT · Closes " +
       new Date(data.closes).toLocaleString("en-US", {
         timeZone: "America/Chicago",
         month: "short",
@@ -586,7 +612,11 @@ function render() {
         minute: "2-digit",
       }) +
       " CT</small>";
-  if (stale()) h += "<p>Archived snapshot. Refresh required for new picks.</p>";
+  if (stale())
+    h +=
+      Date.now() >= Date.parse(data.closes)
+        ? "<p>Round closed. These are the pregame odds.</p>"
+        : "<p>Waiting for fresh ESPN data. New slips paused.</p>";
   if (page === 0)
     h +=
       '<div class="tools"><button data-mode>' +
@@ -806,6 +836,10 @@ document.addEventListener("click", async (e) => {
   const b = e.target.closest("button");
   if (!b || !data) return;
   const d = b.dataset;
+  if (d.reload != null) {
+    location.reload();
+    return;
+  }
   if (sending) return;
   if (d.group && du && rootBoard.consolation) {
     const next = d.group === "consolation";
@@ -1004,7 +1038,7 @@ async function start() {
         timeZone: "America/Chicago",
         timeZoneName: "short",
       }) +
-      "</p><p>50,000 bracket trials. Current round uses 65% ESPN recommended lineup, 25% season scoring and 10% last four. Later rounds and missing lineups use 70% season and 30% recent. Weekly variance is shrunk toward the playoff field. Questionable players retain ESPN estimates. No external injury or sportsbook adjustments. Championship pairings assume no reseeding." +
+      "</p><p>50,000 bracket trials. Daily at 7 AM Central before kickoff. Each team uses 65% optimized roster points, 25% regular-season scoring and 10% last four. We assign eligible players to starting slots across the entire roster, ignoring manager selections. Future weeks use their own ESPN projections when complete, otherwise current optimized strength is a proxy. Unavailable slots score zero. Weekly variance is shrunk toward the playoff field. Questionable players retain ESPN estimates. No external injury or sportsbook adjustments. Championship pairings assume no reseeding." +
       (du
         ? " Consolation assumes a three-game ladder with weekly movement."
         : "") +
@@ -1052,3 +1086,40 @@ window.addEventListener("storage", (e) => {
     if (page === 5) loadFeed();
   }
 });
+
+// Update open boards without replacing a draft with a differently priced slip.
+let checking = false,
+  lastCheck = 0;
+async function checkForUpdate() {
+  if (
+    local ||
+    !rootBoard ||
+    document.hidden ||
+    sending ||
+    checking ||
+    Date.now() - lastCheck < 60000
+  )
+    return;
+  lastCheck = Date.now();
+  checking = true;
+  try {
+    const incoming = (await api("read")).board;
+    if (incoming.at === rootBoard.at) return;
+    if (
+      picks.length ||
+      [...drafts.entries()].some(
+        ([group, d]) => group !== ladder && d.picks.length,
+      )
+    ) {
+      q("#message").innerHTML =
+        "New odds are available. <button data-reload>Clear drafts and reload</button>";
+      return;
+    }
+    location.reload();
+  } catch {
+  } finally {
+    checking = false;
+  }
+}
+document.addEventListener("visibilitychange", checkForUpdate);
+setInterval(checkForUpdate, 300000);

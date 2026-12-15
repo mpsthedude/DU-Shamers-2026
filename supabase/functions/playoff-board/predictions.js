@@ -14,6 +14,7 @@ export function boardForGroup(root, group = "championship") {
     members: root.members,
     closes: root.closes,
     fixedDemo: root.fixedDemo,
+    daily: root.daily,
   };
 }
 export function prediction(root, input, now = Date.now()) {
@@ -29,7 +30,9 @@ function validate(board, input, now) {
   if (
     !board.members.includes(name) ||
     version !== board.at ||
-    (!board.fixedDemo && !(Date.parse(board.at) + 21600000 > now)) ||
+    (board.daily
+      ? !(Date.parse(board.at) + 26 * 3600000 > now)
+      : !board.fixedDemo && !(Date.parse(board.at) + 21600000 > now)) ||
     !(Date.parse(board.closes) > now)
   )
     return null;
