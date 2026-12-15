@@ -376,3 +376,35 @@ summary {
   background: var(--lime);
   color: #101214;
 }
+#tlplay #spot {
+  position: relative;
+  width: 70%;
+  overflow-wrap: anywhere;
+}
+#tlplay .stories {
+  display: grid;
+}
+#tlplay .story {
+  grid-area: 1 / 1;
+  align-self: center;
+  font-size: 13px;
+}
+#tlplay #spot h2 {
+  max-width: none;
+}
+#tlplay .rotation {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #c8d3ca;
+  font-size: 12px;
+  margin-bottom: -10px;
+}
+#tlplay .rotation button {
+  font-weight: bold;
+  color: var(--lime);
+  min-width: 48px;
+}
+#tlplay .hero svg {
+  pointer-events: none;
+}

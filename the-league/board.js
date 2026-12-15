@@ -9,7 +9,7 @@ let publisher = false,
   rows = [],
   notice = "",
   admin = false;
-let shareUrl=""
+let shareUrl = "";
 const cache = "tl-sim-tickets";
 let stake = 25,
   teamChoice = "",
@@ -58,7 +58,9 @@ function shared() {
         (admin ? "League view" : "Commissioner dashboard") +
         "</button>"
       : "") +
-    (admin&&publisher&&shareUrl?'<button data-copy>Copy member link</button>':'') +
+    (admin && publisher && shareUrl
+      ? "<button data-copy>Copy member link</button>"
+      : "") +
     '</div><p role="status">' +
     esc(notice) +
     "</p><small>Simulated wagers · Self-reported team names" +
@@ -226,9 +228,7 @@ function team(i) {
     ["#ffdc83", "var(--lime)", "#89c9ff", "#ff8589", "#e2b8ff", "#ffaf68"][i] +
     '">' +
     esc(abbr) +
-    '</span><div><b class="' +
-    (i === 1 ? "on" : "") +
-    '">' +
+    "</span><div><b>" +
     esc(t.name) +
     "</b><small>#" +
     t.seed +
@@ -387,7 +387,103 @@ function game(g, id) {
   );
 }
 function stale() {
-  return Date.now() >= Date.parse(data.closes) || (!data.fixedDemo && Date.now() - Date.parse(data.at) > 21600000);
+  return (
+    Date.now() >= Date.parse(data.closes) ||
+    (!data.fixedDemo && Date.now() - Date.parse(data.at) > 21600000)
+  );
+}
+let spotlightTimer;
+function setupSpotlight() {
+  clearInterval(spotlightTimer);
+  const field = teams
+    .filter((t) => t.title > 0)
+    .sort((a, b) => b.title - a.title);
+  const slides = [
+    [
+      "2026 PLAYOFFS",
+      "The Road to the Championship",
+      field.length +
+        " teams left · " +
+        (round === 0 ? "2 first-round byes · " : "") +
+        "1 champion",
+    ],
+  ];
+  for (const [title, t] of [
+    ["Championship favorite", field[0]],
+    ["Biggest underdog", field.at(-1)],
+  ]) {
+    slides.push([
+      title,
+      t.name,
+      pct(t.title / N) + " title chance · Seed " + t.seed,
+    ]);
+  }
+  const matchup = (ids) => ids.map((i) => teams[i].name).join(" vs ");
+  const closest = [...games].sort(
+    (a, b) => Math.abs(a.wins - N / 2) - Math.abs(b.wins - N / 2),
+  )[0];
+  const total = (g) => g.ids.reduce((sum, i) => sum + teams[i].mu, 0);
+  const highest = [...games].sort((a, b) => total(b) - total(a))[0];
+  slides.push([
+    "Closest matchup",
+    matchup(closest.ids),
+    pct(closest.wins / N) + " vs " + pct(1 - closest.wins / N) + " to win",
+  ]);
+  if (games.length > 1)
+    slides.push([
+      "Highest projected total",
+      matchup(highest.ids),
+      total(highest).toFixed(1) + " combined points",
+    ]);
+  const pair = Object.values(data.futures || {})
+    .filter((f) => f.market === "Final matchup")
+    .sort((a, b) => b.p - a.p)[0];
+  if (pair)
+    slides.push([
+      "Most likely final",
+      matchup(pair.ids),
+      pct(pair.p) + " chance of this matchup",
+    ]);
+  const host = q("#spot");
+  host.innerHTML =
+    '<div class="stories">' +
+    slides
+      .map(
+        ([title, name, detail]) =>
+          '<div class="story"><span class="k">' +
+          esc(title.toUpperCase()) +
+          "</span><h2>" +
+          esc(name) +
+          "</h2><span>" +
+          esc(detail) +
+          "</span></div>",
+      )
+      .join("") +
+    '</div><div class="rotation"><button id="rotate"></button><span id="progress"></span><button id="advance">Next ›</button></div>';
+  let current = 0,
+    paused = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function show() {
+    host.querySelectorAll(".story").forEach((node, i) => {
+      node.style.visibility = i === current ? "visible" : "hidden";
+    });
+    q("#progress").textContent = current + 1 + " / " + slides.length;
+    q("#rotate").textContent = paused ? "Play" : "Pause";
+    clearInterval(spotlightTimer);
+    if (!paused)
+      spotlightTimer = setInterval(() => {
+        if (!document.hidden) next();
+      }, 8000);
+  }
+  function next() {
+    current = (current + 1) % slides.length;
+    show();
+  }
+  q("#rotate").onclick = () => {
+    paused = !paused;
+    show();
+  };
+  q("#advance").onclick = next;
+  show();
 }
 function render() {
   const tabs = ["Board", "Futures", "Bracket", "My slip", "League"];
@@ -403,13 +499,6 @@ function render() {
         "</button>",
     )
     .join("");
-  q("#spot").innerHTML =
-    '<span class="k">TITLE WATCH · SEED 2</span><h2>' + esc(teams[1].name) + '</h2><b>' +
-    pct(teams[1].title / N) +
-    "</b> title chance · " +
-    (round === 0
-      ? "First-round bye"
-      : pct(teams[1].final / N) + " to reach final");
   let h =
     '<div class="flex"><b>' +
     [
@@ -423,7 +512,21 @@ function render() {
     "</b><small>Week " +
     (15 + round) +
     " · Half PPR</small></div>";
-  if(data.fixedDemo)h+='<small>Fixed simulation · ESPN data from '+new Date(data.at).toLocaleDateString("en-US",{timeZone:"America/Chicago"})+' · Closes '+new Date(data.closes).toLocaleString("en-US",{timeZone:"America/Chicago",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})+' CT</small>'
+  if (data.fixedDemo)
+    h +=
+      "<small>Fixed simulation · ESPN data from " +
+      new Date(data.at).toLocaleDateString("en-US", {
+        timeZone: "America/Chicago",
+      }) +
+      " · Closes " +
+      new Date(data.closes).toLocaleString("en-US", {
+        timeZone: "America/Chicago",
+        month: "short",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+      }) +
+      " CT</small>";
   if (stale()) h += "<p>Archived snapshot. Refresh required for new picks.</p>";
   if (page === 0)
     h +=
@@ -619,11 +722,15 @@ document.addEventListener("click", async (e) => {
   const b = e.target.closest("button");
   if (!b || !data) return;
   const d = b.dataset;
- if(d.copy!=null&&publisher&&shareUrl){
- try{await navigator.clipboard.writeText(shareUrl);b.textContent='Member link copied'}
- catch{window.prompt('Copy the private league link',shareUrl)}
- return
- }
+  if (d.copy != null && publisher && shareUrl) {
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      b.textContent = "Member link copied";
+    } catch {
+      window.prompt("Copy the private league link", shareUrl);
+    }
+    return;
+  }
   if (d.demo != null) {
     showAlert();
     return;
@@ -758,10 +865,11 @@ async function start() {
       : await api("read");
     data = payload.board;
     pushKey = payload.publicKey;
- shareUrl = payload.shareUrl || '';
+    shareUrl = payload.shareUrl || "";
     const model = simulate(data);
     ({ teams, games, N, round } = model);
     if (local) data.futures = model.futures;
+    setupSpotlight();
     q("#content").hidden = false;
     q("form").hidden = true;
     publisher = local || payload.publisher === true;
