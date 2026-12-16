@@ -13,10 +13,10 @@ export function simulate(
   expectedLeague = 1907081848,
 ) {
   if (
-    ![1907081848, 290466].includes(expectedLeague) ||
+    ![1907081848, 290466, 320168].includes(expectedLeague) ||
     data.league !== expectedLeague ||
     data.year !== 2026 ||
-    data.teams.length !== 6
+    data.teams.length !== (expectedLeague === 320168 ? 8 : 6)
   )
     throw Error("League mismatch");
   const round = data.rounds.length - 1;
@@ -60,7 +60,7 @@ export function simulate(
       variance: (avg(t.scores.map((x) => (x - mean) ** 2)) * 14) / 13,
       final: 0,
       title: 0,
-      opp: Array(6).fill(0),
+      opp: Array(data.teams.length).fill(0),
     };
   });
   const pooled = avg(teams.map((t) => t.variance));
@@ -125,7 +125,15 @@ export function simulate(
       }
       continue;
     }
-    if (round === 0) {
+    if (round === 0 && expectedLeague === 320168) {
+      const advance = (a,b) => {
+        teams[a].opp[b]++;
+        teams[b].opp[a]++;
+        return win(a,b,1);
+      };
+      const winnerOf = i => winners[games.findIndex(g => g.ids.includes(i))];
+      winners = [advance(winnerOf(0),winnerOf(3)),advance(winnerOf(1),winnerOf(2))];
+    } else if (round === 0) {
       const opp = winners.find((i) => i === 3 || i === 4),
         other = winners.find((i) => i !== opp);
       teams[0].opp[opp]++;
@@ -134,7 +142,7 @@ export function simulate(
     }
     for (const i of round === 2 ? games[0].ids : winners) teams[i].final++;
     if (round < 2) {
-      const pair = Math.min(...winners) * 6 + Math.max(...winners);
+      const pair = Math.min(...winners) * teams.length + Math.max(...winners);
       pairs.set(pair, (pairs.get(pair) || 0) + 1);
     }
     teams[round === 2 ? winners[0] : win(...winners)].title++;
@@ -153,7 +161,7 @@ export function simulate(
     add(
       120 + pair,
       ladder ? "Top pairing" : "Final matchup",
-      [Math.floor(pair / 6), pair % 6],
+      [Math.floor(pair / teams.length), pair % teams.length],
       count,
     );
   return { teams, games, N, round, futures };

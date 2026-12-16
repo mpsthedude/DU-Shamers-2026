@@ -59,6 +59,15 @@ for(const file of ['board.js','board.css','model.js','predictions.js']){
   fs.copyFileSync(path.join(playoffs,file),path.join(duPlayoffs,file));
 }
 
+const hunt = path.join(output,'hunt-ball');
+fs.mkdirSync(hunt,{recursive:true});
+for(const file of ['board.js','board.css','model.js','predictions.js']){
+  fs.copyFileSync(path.join(playoffs,file),path.join(hunt,file));
+}
+for(const file of ['index.html','manifest.webmanifest','sw.js','hb192.png','hb512.png']){
+  fs.copyFileSync(path.join(root,'hunt-ball',file),path.join(hunt,file));
+}
+
 const inbox = path.join(output, 'playoffs', 'commissioner');
 fs.mkdirSync(inbox,{recursive:true});
 for(const file of ['index.html','inbox.css','inbox.js']){

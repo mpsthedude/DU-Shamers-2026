@@ -16,11 +16,11 @@ const headers = {
 const reply = (value: unknown, status = 200) =>
   Response.json(value, { headers, status });
 // The function entry point fixes the tenant. Never take these values from a request.
-export function registerPlayoffs(du:boolean){
-const league=du?290466:1907081848
-const prefix=du?'du_play_':'tl_'
-const site=du?'https://dushamers.com/du-shamers/playoffs/':'https://dushamers.com/the-league/'
-const memberCount=du?12:10
+export function registerPlayoffs(du:boolean,hunt=false){
+const league=hunt?320168:du?290466:1907081848
+const prefix=hunt?"hb_":du?'du_play_':'tl_'
+const site=hunt?"https://dushamers.com/hunt-ball/":du?'https://dushamers.com/du-shamers/playoffs/':'https://dushamers.com/the-league/'
+const memberCount=hunt?14:du?12:10
 async function settings(){
  const read=()=>db.from(prefix+"sim_settings").select("invite,public_key,private_key").eq("singleton",true).maybeSingle()
  const {data,error}=await read()
@@ -119,7 +119,7 @@ Deno.serve(async (req) => {
       if (
         board?.league !== league ||
         board.year !== 2026 ||
-        (du && (board.consolation?.type!=="consolation" || board.consolation?.teams?.length!==6 || !board.consolation?.outcomes)) || board.teams?.length !== 6 || board.members?.length!==memberCount || !board.lines || !board.outcomes || !Number.isFinite(Date.parse(board.closes)) ||
+        (du && (board.consolation?.type!=="consolation" || board.consolation?.teams?.length!==6 || !board.consolation?.outcomes)) || board.teams?.length !== (hunt?8:6) || board.members?.length!==memberCount || !board.lines || !board.outcomes || !Number.isFinite(Date.parse(board.closes)) ||
         !Number.isFinite(Date.parse(board.at))
       )
         return reply({}, 400);

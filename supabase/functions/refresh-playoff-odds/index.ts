@@ -24,13 +24,13 @@ Deno.serve(async (req) => {
     info = {};
   try {
     const league = job.league;
-    const table = league === 290466 ? "du_play_board" : "tl_board";
+    const table = league === 320168 ? "hb_board" : league === 290466 ? "du_play_board" : "tl_board";
     const { data: prior } = await db
       .from(table)
       .select("payload")
       .eq("league", league)
-      .single();
-    if (!prior) throw Error("previous_board_missing");
+      .maybeSingle();
+    if (!prior && league !== 320168) throw Error("previous_board_missing");
     const [raw, pro] = await sources(
       league,
       Deno.env.get("ESPN_S2"),
@@ -38,7 +38,7 @@ Deno.serve(async (req) => {
     );
     const board = build(league, raw, pro);
     const week = raw.scoringPeriodId,
-      last = 14 + prior.payload.rounds.length;
+      last = prior ? 14 + prior.payload.rounds.length : week - 1;
     if (week < last || week > last + 1) throw Error("invalid_week");
     if (week === last && Date.now() >= Date.parse(prior.payload.closes))
       board.closes = prior.payload.closes;
@@ -51,7 +51,11 @@ Deno.serve(async (req) => {
       closes: board.closes,
     };
     if (job.preview) status = "verified";
-    else {
+    else if (!prior) {
+      const { error } = await db.from(table).insert({league, payload: board});
+      if (error) throw Error("initial_write_failed");
+      status = "published";
+    } else {
       if (week === last && Date.now() >= Date.parse(prior.payload.closes))
         status = "locked";
       else {

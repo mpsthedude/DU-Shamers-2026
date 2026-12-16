@@ -1,8 +1,9 @@
 const du = location.pathname.startsWith("/du-shamers/playoffs/");
-const namespace = du ? "du-play-" : "tl-";
-const leagueName = du ? "DU Shamers" : "The League";
-const endpoint = du ? "du-playoff-board" : "playoff-board";
-const appPath = du ? "/du-shamers/playoffs/" : "/the-league/";
+const hunt = location.pathname.startsWith("/hunt-ball/");
+const namespace = hunt ? "hb-" : du ? "du-play-" : "tl-";
+const leagueName = hunt ? "Hunt Ball" : du ? "DU Shamers" : "The League";
+const endpoint = hunt ? "hunt-ball-board" : du ? "du-playoff-board" : "playoff-board";
+const appPath = hunt ? "/hunt-ball/" : du ? "/du-shamers/playoffs/" : "/the-league/";
 import {
   boardForGroup,
   prediction,
@@ -289,7 +290,7 @@ const drafts = new Map();
 function activateGroup(lower) {
   ladder = lower;
   data = boardForGroup(rootBoard, lower ? "consolation" : "championship");
-  const model = simulate(data, 42, 50000, du ? 290466 : 1907081848);
+  const model = simulate(data, 42, 50000, hunt ? 320168 : du ? 290466 : 1907081848);
   ({ teams, games, N, round } = model);
   const draft = drafts.get(lower);
   picks = draft?.picks || [];
@@ -483,7 +484,7 @@ function setupSpotlight() {
         ? "6 teams · 3 games each week · Places 7–12"
         : field.length +
           " teams left · " +
-          (round === 0 ? "2 first-round byes · " : "") +
+          (!hunt && round === 0 ? "2 first-round byes · " : "") +
           "1 champion",
     ],
   ];
@@ -599,7 +600,7 @@ function render() {
     ][page] +
     "</b><small>Week " +
     (15 + round) +
-    (du ? " · Full PPR</small></div>" : " · Half PPR</small></div>");
+    (du || hunt ? " · Full PPR</small></div>" : " · Half PPR</small></div>");
   if (data.fixedDemo)
     h +=
       (data.daily
@@ -750,7 +751,7 @@ function render() {
               .join("") +
             "</article>";
         }
-    } else if (!round)
+    } else if (!round && !hunt)
       for (const i of [0, 1])
         h +=
           "<article>" +
@@ -965,7 +966,7 @@ document.addEventListener("click", async (e) => {
       if (!local && publisher) await push("disable");
     } catch {}
     if (token) {
-      for (const k of ["playoff-inbox", "tl-session", "du-play-session"])
+      for (const k of ["playoff-inbox", "tl-session", "du-play-session", "hb-session"])
         sessionStorage.removeItem(k);
     }
     sessionStorage.removeItem(guestKey);

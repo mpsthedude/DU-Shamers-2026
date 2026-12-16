@@ -1,0 +1,22 @@
+{
+  "name": "Hunt Ball Playoff Sportsbook",
+  "short_name": "Hunt Ball",
+  "id": "/hunt-ball/",
+  "start_url": "/hunt-ball/",
+  "scope": "/hunt-ball/",
+  "display": "standalone",
+  "background_color": "#101214",
+  "theme_color": "#191c1e",
+  "icons": [
+    {
+      "src": "hb192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "hb512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

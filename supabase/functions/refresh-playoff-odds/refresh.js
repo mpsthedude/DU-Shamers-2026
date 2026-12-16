@@ -58,7 +58,7 @@ function matches(a, teams, ladder, week) {
     ]);
     const participants = games.flatMap((g) => g.slice(0, 2));
     requireData(
-      games.length === (ladder ? 3 : w === 17 ? 1 : 2) &&
+      games.length === (ladder ? 3 : ids.length === 8 && w === 15 ? 4 : w === 17 ? 1 : 2) &&
         !participants.includes(-1) &&
         new Set(participants).size === participants.length,
       "pairings_unconfirmed",
@@ -70,7 +70,7 @@ function matches(a, teams, ladder, week) {
         games
           .map((g) => g.slice(0, 2).sort().join(""))
           .sort()
-          .join(",") === (ladder ? "01,23,45" : "25,34"),
+          .join(",") === (ladder ? "01,23,45" : ids.length === 8 ? "07,16,25,34" : "25,34"),
         "unexpected_seeds",
       );
     } else if (ladder) {
@@ -95,15 +95,15 @@ function matches(a, teams, ladder, week) {
   return rounds;
 }
 export function build(league, a, season, now = new Date()) {
-  const du = league === 290466,
+  const hunt = league === 320168, du = league === 290466,
     week = a.scoringPeriodId,
     settings = a.settings?.scheduleSettings;
   requireData(
-    [290466, 1907081848].includes(league) &&
+    [290466, 1907081848, 320168].includes(league) &&
       a.id === league &&
       a.seasonId === 2026 &&
-      a.teams.length === (du ? 12 : 10) &&
-      settings.playoffTeamCount === 6 &&
+      a.teams.length === (hunt ? 14 : du ? 12 : 10) &&
+      settings.playoffTeamCount === (hunt ? 8 : 6) &&
       !settings.playoffReseed,
     "wrong_league",
   );
@@ -223,7 +223,7 @@ export function build(league, a, season, now = new Date()) {
     members,
     fixedDemo: true,
     daily: true,
-    ...group(field.slice(0, 6), false),
+    ...group(field.slice(0, hunt ? 8 : 6), false),
     ...(du ? { consolation: group(field.slice(6), true) } : {}),
   };
 }

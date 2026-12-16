@@ -68,7 +68,7 @@ const assert = require("node:assert/strict");
     await p.fill("[type=password]", "dummy");
     await p.click("form button");
     await p.waitForSelector("article");
-    assert.equal(await p.locator("article").count(), 3);
+    assert.equal(await p.locator("article").count(), 4);
     assert.match(
       await p.locator("article").first().innerText(),
       /DU Shamers · Consolation/,
@@ -78,6 +78,9 @@ const assert = require("node:assert/strict");
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     );
+    await p.selectOption("#league", "hb");
+    assert.equal(await p.locator("article").count(), 1);
+    assert.match(await p.locator("article").first().innerText(), /Hunt Ball/);
     await p.selectOption("#league", "tl");
     await p.click("[data-set=reviewed]");
     await p.waitForSelector('.summary div:nth-child(2) b:text("1")');
@@ -91,21 +94,21 @@ const assert = require("node:assert/strict");
       [true, "0", "hidden"],
       [true, "0", "reviewed"],
     ]);
-    for (const path of ["the-league", "du-shamers/playoffs"]) {
+    for (const path of ["the-league", "du-shamers/playoffs", "hunt-ball"]) {
       await p.goto("https://dushamers.com/" + path + "/?inbox");
       await p.waitForSelector("article");
-      assert.equal(await p.locator("article").count(), 3);
+      assert.equal(await p.locator("article").count(), 4);
     }
     assert.equal(auth, 1);
     denied = true;
     await p.click("#refresh");
     await p.waitForSelector('#warning:text("unavailable")');
-    assert.equal(await p.locator("article").count(), 1);
+    assert.equal(await p.locator("article").count(), 2);
     await p.click("#out");
     assert.equal(await p.locator("article").count(), 0);
     assert.deepEqual(errors, []);
     console.log(
-      "Combined inbox, both legacy routes, filters, source-specific writes, partial access and sign-out PASS",
+      "Combined inbox, all three board routes, filters, source-specific writes, partial access and sign-out PASS",
     );
   } finally {
     await browser.close();

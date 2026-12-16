@@ -15,6 +15,7 @@ const sources = [
     path: "/du-shamers/playoffs/",
     session: "du-play-session",
   },
+  { id: "hb", name: "Hunt Ball", api: "hunt-ball-board", path: "/hunt-ball/", session: "hb-session" },
 ];
 const q = (s) => document.querySelector(s);
 const esc = (x) =>
@@ -43,15 +44,15 @@ let rows = [],
 document.title = "Playoffs | Commissioner inbox";
 document.body.innerHTML = `<main>
 <header><strong class="brand"><b>26</b> PLAYOFFS</strong><button id="out" hidden>Sign out</button></header>
-<form hidden><small>THE LEAGUE &nbsp; / &nbsp; DU SHAMERS</small><h1>Commissioner sign in</h1>
+<form hidden><small>THE LEAGUE &nbsp; / &nbsp; DU SHAMERS &nbsp; / &nbsp; HUNT BALL</small><h1>Commissioner sign in</h1>
 <label>Email<input type="email" required autocomplete="username"></label><label>Password<input type="password" required autocomplete="current-password"></label>
-<button class="primary">Open both leagues</button><p id="error" role="alert"></p></form>
+<button class="primary">Open all leagues</button><p id="error" role="alert"></p></form>
 <section hidden>
 <div class="row"><h1>Commissioner inbox</h1><button id="refresh">Refresh</button></div>
 <div class="summary"></div>
 <p id="warning" role="alert"></p>
 <div class="filters">
-<select id="league" aria-label="League"><option value="">Both leagues</option><option value="tl">The League</option><option value="du">DU Shamers</option></select>
+<select id="league" aria-label="League"><option value="">All leagues</option><option value="tl">The League</option><option value="du">DU Shamers</option><option value="hb">Hunt Ball</option></select>
 <select id="bracket" aria-label="Bracket"><option value="">All brackets</option><option value="championship">Championship</option><option value="consolation">Consolation</option></select>
 <select id="status" aria-label="Review status"><option value="">All statuses</option><option value="new">New</option><option value="reviewed">Reviewed</option><option value="hidden">Hidden</option></select>
 <input id="search" type="search" placeholder="Search teams or picks" aria-label="Search teams or picks"></div>

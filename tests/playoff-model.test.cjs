@@ -172,3 +172,20 @@ test("Consolation rises and falls one game at a time with separate simulated tic
   assert.equal(prediction(board, { ...input, group: "other" }), null);
   assert.equal(prediction(board, { ...input, selections: [18] }), null);
 });
+
+test("Hunt Ball uses four quarterfinals and fixed semifinal paths regardless of ESPN order", async () => {
+  const { simulate } = await import("../the-league/model.js");
+  const board = {
+    ...sample, league: 320168,
+    teams: Array.from({ length: 8 }, (_, i) => ({ ...sample.teams[i % 6], seed: i + 1 })),
+    rounds: [[[2,5,0,0],[0,7,0,0],[1,6,0,0],[3,4,0,0]]],
+  };
+  const { teams, games, futures, N } = simulate(board, 42, 5000, board.league);
+  assert.equal(games.length, 4);
+  assert.equal(teams.reduce((s,t) => s + t.title, 0), N);
+  assert.equal(teams.reduce((s,t) => s + t.final, 0), 2*N);
+  const left = [0,7,3,4];
+  const pairs = Object.values(futures).filter(f => f.ids.length === 2);
+  assert.equal(pairs.length,16);
+  for(const {ids:[a,b]} of pairs) assert.notEqual(left.includes(a),left.includes(b));
+});
