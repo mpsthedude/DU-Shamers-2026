@@ -119,7 +119,7 @@ Deno.serve(async (req) => {
       if (
         board?.league !== league ||
         board.year !== 2026 ||
-        (du && (board.consolation?.type!=="consolation" || board.consolation?.teams?.length!==6 || !board.consolation?.outcomes)) || board.teams?.length !== (hunt?8:6) || board.members?.length!==memberCount || !board.lines || !board.outcomes || !Number.isFinite(Date.parse(board.closes)) ||
+        ((du || hunt) && (board.consolation?.type!=="consolation" || board.consolation?.teams?.length!==6 || !board.consolation?.outcomes)) || board.teams?.length !== (hunt?8:6) || board.members?.length!==memberCount || !board.lines || !board.outcomes || !Number.isFinite(Date.parse(board.closes)) ||
         !Number.isFinite(Date.parse(board.at))
       )
         return reply({}, 400);

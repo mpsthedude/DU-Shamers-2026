@@ -88,7 +88,7 @@ async function getLeague(src) {
       ...row,
       source: src,
       bracket:
-        src.id === "du" && row.ticket?.group === "consolation"
+        ["du", "hb"].includes(src.id) && row.ticket?.group === "consolation"
           ? "consolation"
           : "championship",
     })),

@@ -109,19 +109,19 @@ test("DU and The League reject mismatched snapshots and have separate app scopes
     assert.equal(m.scope, m.start_url);
   }
 });
-test("Consolation rises and falls one game at a time with separate simulated tickets", async () => {
+for (const league of [290466, 320168]) test(league + " consolation movement and separate simulated tickets", async () => {
   const { simulate } = await import("../the-league/model.js");
   const { prediction, summarize } =
     await import("../supabase/functions/playoff-board/predictions.js");
   const b = {
     ...sample,
     type: "consolation",
-    league: 290466,
+    league,
     at: new Date().toISOString(),
     teams: sample.teams.map((t, i) => ({
       ...t,
-      seed: i + 7,
-      name: "Seed " + (i + 7),
+      seed: i + (league === 320168 ? 9 : 7),
+      name: "Seed " + (i + (league === 320168 ? 9 : 7)),
     })),
     rounds: [
       [
@@ -131,7 +131,7 @@ test("Consolation rises and falls one game at a time with separate simulated tic
       ],
     ],
   };
-  const { teams, games, N, futures } = simulate(b, 42, 50000, 290466);
+  const { teams, games, N, futures } = simulate(b, 42, 50000, league);
   assert.equal(
     teams.reduce((sum, t) => sum + t.title, 0),
     N,
@@ -149,7 +149,7 @@ test("Consolation rises and falls one game at a time with separate simulated tic
   assert.equal(teams[0].opp[2] + teams[0].opp[3], games[0].wins);
   assert.equal(teams[0].opp[4] + teams[0].opp[5], N - games[0].wins);
   const board = {
-    league: 290466,
+    league,
     members: ["A"],
     closes: new Date(Date.now() + 60000).toISOString(),
     consolation: { ...b, futures, lines: games, outcomes: summarize(games) },
@@ -166,7 +166,7 @@ test("Consolation rises and falls one game at a time with separate simulated tic
   assert.equal(ticket.items.length, 3);
   assert.match(
     prediction(board, { ...input, selections: [100] }).items[0],
-    /7th place/,
+    league === 320168 ? /9th place/ : /7th place/,
   );
   assert.equal(prediction({ ...board, league: 1907081848 }, input), null);
   assert.equal(prediction(board, { ...input, group: "other" }), null);

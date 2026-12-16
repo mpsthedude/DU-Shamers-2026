@@ -33,6 +33,10 @@
       <div id="toast" role="status" hidden></div>
       <div id="message" role="status"></div>
       <section id="content" hidden>
+        <div id="boards" hidden role="group" aria-label="Choose playoff board">
+          <button data-group="championship">Championship</button>
+          <button data-group="consolation">Consolation</button>
+        </div>
         <div class="hero">
           <svg viewBox="0 0 140 120" aria-hidden="true">
             <defs>
@@ -89,7 +93,7 @@
         document.querySelector('link[rel="stylesheet"]').href="/playoffs/commissioner/inbox.css";
         await import("/playoffs/commissioner/inbox.js");
       } else {
-        await import("./board.js?v=open1");
+        await import("./board.js?v=ladder1");
       }
     </script>
   </body>

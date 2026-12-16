@@ -50,7 +50,7 @@ const assert = require("node:assert/strict");
         return send({ ok: true });
       }
       return send({
-        rows: (du ? ["championship", "consolation"] : ["championship"]).map(
+        rows: (du ? ["championship", "consolation"] : [req.url().includes("hunt-ball-board") ? "consolation" : "championship"]).map(
           (group, i) => ({
             id: String(i),
             name: du ? "Orange" : "Blue",
@@ -80,7 +80,7 @@ const assert = require("node:assert/strict");
     );
     await p.selectOption("#league", "hb");
     assert.equal(await p.locator("article").count(), 1);
-    assert.match(await p.locator("article").first().innerText(), /Hunt Ball/);
+    assert.match(await p.locator("article").first().innerText(), /Hunt Ball .*Consolation/);
     await p.selectOption("#league", "tl");
     await p.click("[data-set=reviewed]");
     await p.waitForSelector('.summary div:nth-child(2) b:text("1")');

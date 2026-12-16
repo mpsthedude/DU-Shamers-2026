@@ -1,5 +1,8 @@
 const du = location.pathname.startsWith("/du-shamers/playoffs/");
 const hunt = location.pathname.startsWith("/hunt-ball/");
+const placeMarket = hunt ? "9th place" : "7th place";
+const placeName = hunt ? "ninth" : "seventh";
+const places = hunt ? "9–14" : "7–12";
 const namespace = hunt ? "hb-" : du ? "du-play-" : "tl-";
 const leagueName = hunt ? "Hunt Ball" : du ? "DU Shamers" : "The League";
 const endpoint = hunt ? "hunt-ball-board" : du ? "du-playoff-board" : "playoff-board";
@@ -101,7 +104,7 @@ function shared() {
           "<article><b>" +
           esc(r.name) +
           "</b><small>" +
-          (du
+          (du || hunt
             ? r.ticket?.group === "consolation"
               ? "Consolation · "
               : "Championship · "
@@ -295,7 +298,7 @@ function activateGroup(lower) {
   const draft = drafts.get(lower);
   picks = draft?.picks || [];
   stake = draft?.stake ?? 25;
-  market = lower ? "7th place" : "Champion";
+  market = lower ? placeMarket : "Champion";
   if (local) data.futures = model.futures;
   const control = q("#boards");
   if (control) {
@@ -479,9 +482,9 @@ function setupSpotlight() {
   const slides = [
     [
       ladder ? "2026 CONSOLATION LADDER" : "2026 PLAYOFFS",
-      ladder ? "The Race for Seventh" : "The Road to the Championship",
+      ladder ? (hunt ? "The Race for Ninth" : "The Race for Seventh") : "The Road to the Championship",
       ladder
-        ? "6 teams · 3 games each week · Places 7–12"
+        ? "6 teams · 3 games each week · Places " + places
         : field.length +
           " teams left · " +
           (!hunt && round === 0 ? "2 first-round byes · " : "") +
@@ -496,7 +499,7 @@ function setupSpotlight() {
       title,
       t.name,
       pct(t.title / N) +
-        (ladder ? " to finish seventh · Seed " : " title chance · Seed ") +
+        (ladder ? " to finish " + placeName + " · Seed " : " title chance · Seed ") +
         t.seed,
     ]);
   }
@@ -648,7 +651,7 @@ function render() {
     h +=
       '<div class="tools markets">' +
       (ladder
-        ? ["7th place", "Top game", "Top pairing"]
+        ? [placeMarket, "Top game", "Top pairing"]
         : ["Champion", "Reach final", "Final matchup"]
       )
         .map(
@@ -666,9 +669,9 @@ function render() {
     h +=
       "<small>" +
       {
-        "7th place": "Win the consolation ladder",
-        "Top game": "Play in the final game for seventh",
-        "Top pairing": "Pick both teams in the game for seventh",
+        [placeMarket]: "Win the consolation ladder",
+        "Top game": "Play in the final game for " + placeName,
+        "Top pairing": "Pick both teams in the game for " + placeName,
         Champion: "Win the championship",
         "Reach final": "Advance to the championship game",
         "Final matchup": "Pick both finalists, in either order",
@@ -737,7 +740,7 @@ function render() {
       "</article>";
     if (ladder) {
       h +=
-        "<p>Projected format for places 7–12. Winners move up one game and losers move down. The top winner and bottom loser stay in place. The final top game decides seventh. ESPN pairings take priority.</p>";
+        "<p>Projected format for places " + places + ". Winners move up one game and losers move down. The top winner and bottom loser stay in place. The final top game decides " + placeName + ". ESPN pairings take priority.</p>";
       if (round < 2)
         for (const [i, t] of teams.entries()) {
           h +=
@@ -851,7 +854,7 @@ document.addEventListener("click", async (e) => {
     return;
   }
   if (sending) return;
-  if (d.group && du && rootBoard.consolation) {
+  if (d.group && (du || hunt) && rootBoard.consolation) {
     const next = d.group === "consolation";
     if (next !== ladder) {
       drafts.set(ladder, { picks, stake });
@@ -1035,7 +1038,7 @@ async function start() {
     shareUrl = payload.shareUrl || "";
     activateGroup(
       !!(
-        du &&
+        (du || hunt) &&
         rootBoard.consolation &&
         new URLSearchParams(location.search).has("consolation")
       ),
@@ -1065,7 +1068,7 @@ async function start() {
         timeZoneName: "short",
       }) +
       "</p><p>50,000 bracket trials. Daily at 7 AM Central before kickoff. Each team uses 65% optimized roster points, 25% regular-season scoring and 10% last four. We assign eligible players to starting slots across the entire roster, ignoring manager selections. Future weeks use their own ESPN projections when complete, otherwise current optimized strength is a proxy. Unavailable slots score zero. Weekly variance is shrunk toward the playoff field. Questionable players retain ESPN estimates. No external injury or sportsbook adjustments. Championship pairings assume no reseeding." +
-      (du
+      (du || hunt
         ? " Consolation assumes a three-game ladder with weekly movement."
         : "") +
       ' Scores are pregame estimates.</p><label>Moneyline and futures overround <input id="margin" type="range" min="0" max="30" step=".5" value="4.5"></label><p>Spreads and totals stay at -110. Selecting a side replaces the spread or moneyline for that game.</p>';

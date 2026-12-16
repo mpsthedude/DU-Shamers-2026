@@ -3,7 +3,7 @@ export function boardForGroup(root, group = "championship") {
   if (group === "championship") return root;
   if (
     group !== "consolation" ||
-    root.league !== 290466 ||
+    ![290466, 320168].includes(root.league) ||
     root.consolation?.type !== "consolation"
   )
     return null;

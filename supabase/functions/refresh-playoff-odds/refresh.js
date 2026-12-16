@@ -224,6 +224,6 @@ export function build(league, a, season, now = new Date()) {
     fixedDemo: true,
     daily: true,
     ...group(field.slice(0, hunt ? 8 : 6), false),
-    ...(du ? { consolation: group(field.slice(6), true) } : {}),
+    ...(du || hunt ? { consolation: group(field.slice(hunt ? 8 : 6), true) } : {}),
   };
 }

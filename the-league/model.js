@@ -16,14 +16,14 @@ export function simulate(
     ![1907081848, 290466, 320168].includes(expectedLeague) ||
     data.league !== expectedLeague ||
     data.year !== 2026 ||
-    data.teams.length !== (expectedLeague === 320168 ? 8 : 6)
+    data.teams.length !== (expectedLeague === 320168 && data.type !== "consolation" ? 8 : 6)
   )
     throw Error("League mismatch");
   const round = data.rounds.length - 1;
   const ladder = data.type === "consolation";
   if (
     ladder &&
-    (expectedLeague !== 290466 ||
+    (![290466,320168].includes(expectedLeague) ||
       round > 2 ||
       data.rounds.some(
         (g) =>
@@ -153,7 +153,7 @@ export function simulate(
     if (count > 0 && count < N) futures[id] = { market, ids, p: count / N };
   }
   teams.forEach((t, i) => {
-    add(100 + i, ladder ? "7th place" : "Champion", [i], t.title);
+    add(100 + i, ladder ? (expectedLeague === 320168 ? "9th place" : "7th place") : "Champion", [i], t.title);
     if (round < 2)
       add(110 + i, ladder ? "Top game" : "Reach final", [i], t.final);
   });
