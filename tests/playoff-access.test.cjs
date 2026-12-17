@@ -54,7 +54,7 @@ test("prediction rules reject stale, conflicting and late selections", async () 
     lines: [{ spread: 2, total: 200 }],
   };
   const entry = {
-    stake: 100,
+    stake: 10,
     selections: [1, 2],
     version: board.at,
     name: "A",
@@ -73,8 +73,10 @@ test("play points, joint outcomes, and simulated return calculations", async () 
   const { quoteTicket, summarize } =
     await import("../supabase/functions/playoff-board/predictions.js");
   const board = { outcomes: summarize([{ samples: [7, 7, 11, 56] }]) };
-  assert.equal(quoteTicket(board, [0], 100).total, 190.91);
-  assert.equal(quoteTicket(board, [1, 2], 100).odds, -109);
-  for (const stake of [0, 1001, NaN, 1.5, "10", -2])
+  assert.equal(quoteTicket(board, [0], 10).total, 19.09);
+  assert.equal(quoteTicket(board, [1, 2], 10).odds, -109);
+  for (const stake of [1, 5, 10])
+    assert.equal(quoteTicket(board, [0], stake).stake, stake);
+  for (const stake of [0, 2, 4, 6, 9, 11, 25, 50, 100, 1001, NaN, 1.5, "10", -2])
     assert.equal(quoteTicket(board, [0], stake), null);
 });

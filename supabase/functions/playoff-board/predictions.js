@@ -95,8 +95,9 @@ export function summarize(games) {
   }
   return counts;
 }
+export const stakes = Object.freeze([1, 5, 10]);
 export function quoteTicket(board, picks, stake) {
-  if (!Number.isInteger(stake) || stake < 1 || stake > 1000 || !picks.length)
+  if (!stakes.includes(stake) || !picks.length)
     return null;
   if (picks.some((k) => k >= 100)) {
     const id = picks[0];

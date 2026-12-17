@@ -12,7 +12,8 @@ import {
   prediction,
   summarize,
   quoteTicket,
-} from "./predictions.js?v=daily1";
+  stakes,
+} from "./predictions.js?v=stakes1";
 const link = new URLSearchParams(location.hash.slice(1)).get("league");
 const guestKey = namespace + "guest";
 function savedGuest() {
@@ -34,7 +35,7 @@ let publisher = false,
   admin = false;
 let shareUrl = "";
 const cache = namespace + "sim-tickets";
-let stake = 25,
+let stake = stakes[0],
   teamChoice = "",
   alertTimer;
 async function feed(action, extra = {}) {
@@ -140,7 +141,7 @@ function shared() {
 }
 
 function receipt(t) {
-  if (!t) return "<small>Enter 1 to 1,000 whole play points.</small>";
+  if (!t) return "<small>Choose 1, 5 or 10 play points.</small>";
   return (
     '<div class="receipt">' +
     line("Stake · " + (t.odds > 0 ? "+" : "") + t.odds, t.stake + " pts") +
@@ -175,11 +176,9 @@ function submitPanel() {
           "</option>",
       )
       .join("") +
-    '</select></label></p><label>Stake in play points<input id="stake" type="number" min="1" max="1000" step="1" inputmode="numeric" value="' +
-    stake +
-    '"></label><div class="tools">' +
-    [10, 25, 50, 100]
-      .map((n) => '<button data-stake="' + n + '">' + n + " pts</button>")
+    '</select></label></p><div>Stake in play points</div><div class="tools markets" role="group" aria-label="Stake in play points">' +
+    stakes
+      .map((n) => '<button data-stake="' + n + '" aria-pressed="' + (stake === n) + '">' + n + (n === 1 ? " pt" : " pts") + "</button>")
       .join("") +
     '</div><div id="calc" aria-live="polite">' +
     receipt(quoteTicket(data, picks, stake)) +
@@ -190,12 +189,6 @@ function submitPanel() {
 }
 document.addEventListener("input", (e) => {
   if (e.target.id === "who") teamChoice = e.target.value;
-  if (e.target.id === "stake") {
-    stake = Number(e.target.value);
-    const ticket = quoteTicket(data, picks, stake);
-    q("#calc").innerHTML = receipt(ticket);
-    q("[data-submit]").disabled = !ticket;
-  }
 });
 import { simulate, price, joint } from "./model.js?v=daily1";
 const q = (s) => document.querySelector(s),
@@ -297,7 +290,7 @@ function activateGroup(lower) {
   ({ teams, games, N, round } = model);
   const draft = drafts.get(lower);
   picks = draft?.picks || [];
-  stake = draft?.stake ?? 25;
+  stake = draft?.stake ?? stakes[0];
   market = lower ? placeMarket : "Champion";
   if (local) data.futures = model.futures;
   const control = q("#boards");
@@ -690,7 +683,7 @@ function render() {
     )) {
       const k = Number(id),
         selected = picks.includes(k),
-        ticket = quoteTicket(data, [k], 25);
+        ticket = quoteTicket(data, [k], stake);
       const closed =
         stale() || Date.now() >= Date.parse(data.closes) || !ticket;
       const blocked = picks.length && picks[0] < 100;
@@ -891,8 +884,14 @@ document.addEventListener("click", async (e) => {
     return;
   }
   if (d.stake) {
-    q("#stake").value = d.stake;
-    q("#stake").dispatchEvent(new Event("input", { bubbles: true }));
+    const next = Number(d.stake);
+    if (!stakes.includes(next)) return;
+    stake = next;
+    for (const button of document.querySelectorAll("[data-stake]"))
+      button.setAttribute("aria-pressed", String(Number(button.dataset.stake) === stake));
+    const ticket = quoteTicket(data, picks, stake);
+    q("#calc").innerHTML = receipt(ticket);
+    q("[data-submit]").disabled = !ticket;
     return;
   }
   if (d.submit != null) {

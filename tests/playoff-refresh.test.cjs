@@ -97,7 +97,7 @@ test("Reject a superseded snapshot or missed daily update and preserve the old r
       at: new Date(now).toISOString(),
       closes: new Date(now + 48 * 3600000).toISOString(),
     };
-  const request = { version: board.at, name: "A", selections: [1], stake: 25 };
+  const request = { version: board.at, name: "A", selections: [1], stake: 10 };
   const original = prediction(board, request, now);
   assert.equal(prediction(board, request, now + 27 * 3600000), null);
   board.at = new Date(now + 1).toISOString();

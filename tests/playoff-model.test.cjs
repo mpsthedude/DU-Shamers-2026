@@ -67,7 +67,7 @@ test("champion, finalist and exact pair futures use bracket trials and freeze su
     teams: sample.teams.map((t, i) => ({ ...t, name: "Team " + i })),
   };
   const submit = (...selections) =>
-    prediction(board, { name: "X", selections, version: board.at, stake: 50 });
+    prediction(board, { name: "X", selections, version: board.at, stake: 10 });
   for (const [market, expected] of [
     ["Champion", 1],
     ["Reach final", 2],
@@ -156,7 +156,7 @@ for (const league of [290466, 320168]) test(league + " consolation movement and 
   };
   const input = {
     name: "A",
-    stake: 50,
+    stake: 10,
     group: "consolation",
     version: b.at,
     selections: [1, 7, 13],
